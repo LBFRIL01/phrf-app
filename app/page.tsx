@@ -29,6 +29,10 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
       <p className="muted">
         PHRF ratings in seconds per mile. Need a rating? <Link href="/apply">Apply online</Link>.
       </p>
+      <p className="notice ok">
+        Racing a pursuit race? <Link href="/start-times"><strong>Find your start time</strong></Link> for each course.
+        Regattas, entries and results are under <Link href="/races">Races</Link>.
+      </p>
       <form className="row" role="search" style={{ marginBottom: 12 }}>
         <label style={{ flex: "1 1 260px" }}>
           Search

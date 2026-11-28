@@ -39,7 +39,7 @@ async function login(browser, email) {
 const notice = async (page) => (await page.locator('.notice').allInnerTexts()).join(' | ');
 
 (async () => {
-  sql('truncate auth.users cascade; truncate public.boats, public.import_batches, public.activity cascade; alter sequence application_number_seq restart;');
+  sql('truncate auth.users cascade; truncate public.boats, public.import_batches, public.activity, public.events, public.series cascade; alter sequence application_number_seq restart;');
   await fetch(`${MAIL}/api/v1/messages`, { method: 'DELETE' });
   const browser = await chromium.launch();
 
@@ -272,6 +272,106 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   const scroll = await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   assert(scroll, 'no horizontal scroll on phone');
   ok('Installable app manifest + service worker served; phone layout has no sideways scroll');
+
+  // 12. Race management: start times, event, entries, finishes, results, protests
+  await anon.goto(BASE + '/start-times?course=A');
+  assert((await anon.locator('tr', { hasText: 'Windward' }).innerText()).includes('18:14:38'), 'pursuit start matches the May 2025 sheet');
+  ok('Pursuit start times page: Windward (87) starts 18:14:38 on course A, as on the sheet');
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  await brooke.goto(BASE + '/race-office');
+  await brooke.fill('[name=name]', 'Wednesday Night 1');
+  await brooke.fill('[name=starts_on]', day(3));
+  await brooke.fill('[name=entry_closes_on]', day(2));
+  await brooke.click('button:has-text("Create event")');
+  await brooke.waitForSelector('text=Event created as a draft');
+  const eventUrl = brooke.url().split('?')[0];
+  const eventId = eventUrl.split('/').pop();
+  await anon.goto(BASE + '/races');
+  assert(await anon.locator('text=Wednesday Night 1').count() === 0, 'draft hidden');
+  await brooke.selectOption('select[name=status]', 'open');
+  await brooke.click('button:has-text("Save event")');
+  await brooke.waitForSelector('text=Event saved');
+  await brooke.fill('form:has([name=kind]) [name=title]', 'Notice of Race');
+  await brooke.click('button:has-text("Post")');
+  await brooke.waitForSelector('text=Posted on the notice board');
+  await anon.goto(BASE + '/races');
+  assert(await anon.locator('text=Wednesday Night 1').count() === 1, 'open event listed');
+  await anon.goto(`${BASE}/races/${eventId}`);
+  assert(await anon.locator('text=Notice of Race').count() >= 1, 'notice on public page');
+  ok('Race officer creates an event (draft hidden until opened) and posts the NOR');
+
+  await owner.goto(`${BASE}/races/${eventId}/enter`);
+  await owner.check('[name=waiver]');
+  await owner.fill('[name=emergency_contact]', 'Sam Owner');
+  await owner.click('button:has-text("Enter")');
+  await owner.waitForSelector("text=You're entered");
+  assert(sql(`select rating from event_entries where boat_name='Windward'`) === '87', 'rating comes with the entry');
+  await brooke.goto(eventUrl + '/entries');
+  await brooke.fill('form:has(button:has-text("Add entry")) [name=sail_number]', '99');
+  await brooke.fill('form:has(button:has-text("Add entry")) [name=boat_name]', 'Sea Lark');
+  await brooke.fill('form:has(button:has-text("Add entry")) [name=skipper_name]', 'Dock Skipper');
+  await brooke.click('button:has-text("Add entry")');
+  await brooke.waitForSelector('text=Entry added');
+  assert(await brooke.locator('text=No PHRF rating on record').count() >= 1, 'unrated entry flagged');
+  const sl = brooke.locator('.card', { has: brooke.locator('input[name=boat_name][value="Sea Lark"]') });
+  await sl.locator('[name=rating]').fill('201');
+  await sl.locator('[name=paid]').check();
+  await sl.locator('button:has-text("Save")').first().click();
+  await brooke.waitForSelector('text=Entry saved');
+  assert(sql(`select rating || ' ' || rating_note from event_entries where boat_name='Sea Lark'`) === '201 Rating set by race officer', 'hand rating');
+  ok('Owner enters online (rating pulled from the PHRF record); race officer adds a dock entry and sets its rating');
+
+  await brooke.goto(eventUrl + '/races');
+  await brooke.selectOption('select[name=course_id]', { label: 'A · 6.36 nm' });
+  await brooke.fill('input[name^=start_]', '18:05');
+  await brooke.click('button:has-text("Add race")');
+  await brooke.waitForSelector('text=Race added');
+  await brooke.click('button:has-text("Finish")');
+  await brooke.locator('input[aria-label="Finish time"]').fill('19:10:00');
+  await brooke.locator('select[aria-label=Boat]').selectOption({ label: 'USA 1234 Windward' });
+  await brooke.click('button:has-text("Send 1")');
+  await brooke.waitForSelector('text=Sent 1 finish');
+  const seaRow = brooke.locator('form', { hasText: '99 Sea Lark' });
+  await seaRow.locator('[name=finish_time]').fill('19:20:00');
+  await seaRow.locator('button:has-text("Save")').click();
+  await brooke.waitForSelector('text=Score saved');
+  await brooke.goto(eventUrl + '/races');
+  const standings = await brooke.locator('table').nth(1).innerText();
+  assert(/1\s+99 Sea Lark/.test(standings) && /2\s+USA 1234 Windward/.test(standings), 'time on distance result: ' + standings);
+  await anon.goto(`${BASE}/races/${eventId}`);
+  assert(await anon.locator('text=Results will appear here').count() === 1, 'results hidden until posted');
+  await brooke.click('button:has-text("Post as provisional")');
+  await brooke.waitForSelector('text=Results posted as provisional');
+  await anon.reload();
+  assert((await anon.locator('#results ~ section table').first().innerText()).includes('Sea Lark'), 'public results');
+  const rcsv = await (await fetch(`${BASE}/races/${eventId}/results.csv`)).text();
+  assert(rcsv.includes('PHRF,1,99,Sea Lark'), 'results csv: ' + rcsv);
+  ok('Race added on course A; finishes recorded on the phone recorder and the scores list; corrected on distance; posted as provisional');
+
+  await owner.goto(`${BASE}/races/${eventId}/protest`);
+  await owner.fill('[name=protestees]', '99 Sea Lark');
+  await owner.fill('[name=incident]', 'Port-starboard at the windward mark');
+  await owner.click('button:has-text("File")');
+  await owner.waitForSelector('text=Your protest is filed');
+  await brooke.goto(eventUrl + '/protests');
+  await brooke.selectOption('select[name=status]', 'scheduled');
+  await brooke.fill('[name=hearing_at]', `${day(3)}T21:00`);
+  await brooke.fill('[name=hearing_place]', 'Clubhouse');
+  await brooke.click('button:has-text("Save")');
+  await brooke.waitForSelector('text=Protest updated');
+  await anon.reload();
+  assert((await anon.locator('tr', { hasText: 'Port' }).count()) === 0 && (await anon.locator('tr', { hasText: 'Clubhouse' }).count()) === 1, 'hearing posted publicly, incident private');
+  await brooke.goto(eventUrl + '/people');
+  assert(await brooke.locator('td', { hasText: 'Score recorded' }).count() === 2, 'score changes in the record');
+  ok('Protest filed by the entrant; hearing scheduled and shown publicly; every score in the record');
+
+  await phone.goto(BASE + '/start-times');
+  assert(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'start times fit a phone');
+  await phone.goto(`${BASE}/races/${eventId}`);
+  await phone.screenshot({ path: SP + '/shot-event-phone.png', fullPage: true });
+  assert(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'event page fits a phone');
+  ok('Start times and event pages fit a phone screen');
+  console.log('Screenshots in ' + SP);
 
   await browser.close();
   console.log('\nALL END-TO-END CHECKS PASSED');

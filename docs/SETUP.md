@@ -31,6 +31,8 @@ You will end up with:
 2. Open the file `supabase/migrations/20261127000000_init.sql` in the GitHub
    repository, press the **Copy raw file** button, and paste it into the editor.
 3. Press **Run**. You should see "Success. No rows returned".
+4. Do the same, one at a time and in order, for every other file in
+   `supabase/migrations/` (each in a new query). Each file is run once.
 
 ## 3. Sign-in emails (nothing to do yet)
 

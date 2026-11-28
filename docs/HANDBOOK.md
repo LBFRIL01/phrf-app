@@ -36,7 +36,8 @@ it to *Appealed* to open voting.
 | Boat owner | Apply, upload files, see their own applications |
 | Committee member | Everything above for all applications, plus vote and discuss, and edit boat records |
 | Rating chair | Also open and close voting, ask for info, issue and undo ratings |
-| Admin | Also change roles, the rating rules, and import or undo imports |
+| Admin | Also change roles, the rating rules, and import or undo imports; and everything a race officer can do |
+| Race officer | Run events: entries, races, finishes, results, protests, volunteers (not part of the rating committee) |
 
 Everyone signs in as a boat owner first; an admin then changes their role on
 the Admin page. Keep **at least two admins**.
@@ -86,6 +87,57 @@ page. To load a newer complete list, choose **Standard ratings list** on the
 import page and tick **This is a complete new list**; the old list is hidden,
 not deleted, and **Undo import** brings it back.
 
+## Running races
+
+Racing lives under **Races** (public) and **Race office** (race officers and
+admins). An admin gives someone the **Race officer** role on the Admin page;
+race officers are not part of the rating committee.
+
+**Pursuit start times.** The **Start times** page shows every rated boat's
+start time for each course, worked out from its rating: a boat with the
+course's reference rating (225) starts at the reference time, and each second
+per mile slower starts *distance* seconds earlier. Racers can search for
+their boat and change the reference time. The page keeps working offline once
+it has been opened. Course distances and reference times are on **Race office
+→ Course library**. Courses A, B, E and F were filled in from the May 2025
+pursuit sheet by working back from its start times; check them against the
+course chart.
+
+**An event, start to finish.**
+
+1. **Race office → New event.** It starts as a *draft* that only race
+   officers can see, with one class called PHRF.
+2. **Setup tab.** Fill in the details from the Notice of Race, pick the
+   scoring (time on distance, time on time, or finish order), discards (for
+   example `4,8`: one discard from 4 races, two from 8) and the protest time
+   limit. Add classes; *Rating used* says which of a boat's ratings to take
+   (Spinnaker, Non-spinnaker...). Post the NOR and SI on the notice board as
+   links to Google Drive. Set the status to **Entries open**.
+3. **Entries.** Owners enter online from the event page; their current
+   rating comes with the entry. Boats with no current or an expiring rating
+   are flagged. On the Entries tab you can change a class, type a rating by
+   hand, tick paid and checked in, add dock entries, withdraw or reinstate,
+   email everyone, and download the list for Sailwave. *Take current PHRF
+   ratings again* refreshes them if ratings changed after people entered.
+4. **Races and scoring.** Add each race with its course, start type (class
+   starts or pursuit) and class start times. On race day open the race on a
+   phone and tap **Finish** as each boat crosses, then pick the boat. Taps
+   are kept on the phone until you press **Send**, so a lost signal loses
+   nothing. Fix times or add codes (DNF, OCS, RDG...) in the Scores list.
+5. **Results** work themselves out as scores change (Low Point, RRS
+   Appendix A, ties broken by A8). Press **Post as provisional**, then
+   **Post as final**. The public event page shows them with the time posted,
+   plus a CSV download. Season standings appear on the series page.
+6. **Protests.** Racers file from the event page; late ones are marked. On the
+   Protests tab, schedule the hearing (it shows on the public page unless
+   marked private), record the decision, and link any score change to it.
+7. **Volunteers and record.** Add race committee jobs; open ones can be
+   claimed from the public page. Record hours afterwards. The record lists
+   every entry and score change with who made it and the old value.
+
+Nothing is deleted: entries are withdrawn, notices taken down, classes and
+courses hidden, and score changes are kept in the record.
+
 ## Making changes to the app
 
 You do not need to touch code. Ask Claude (in this project) for the change in
@@ -112,7 +164,9 @@ already been run; add a new one instead.
 
 - **Ratings list**: the *Download this list as a spreadsheet* link on the home page.
 - **Everything**: in Supabase, **Table Editor → pick a table → Export to CSV**
-  for `boats`, `owners`, `applications`, `votes`, `comments` and `ratings`.
+  for `boats`, `owners`, `applications`, `votes`, `comments` and `ratings`
+  (and, for racing, `events`, `event_entries`, `entry_details`, `races`,
+  `race_finishes` and `protests`).
   Do this at the end of each season and keep the files in the committee's
   Google Drive.
 - **Files**: in Supabase **Storage → attachments**.

@@ -1,4 +1,4 @@
-export type Role = "owner" | "committee" | "chair" | "admin";
+export type Role = "owner" | "committee" | "chair" | "admin" | "race_officer";
 export type AppType = "new" | "renewal" | "change" | "appeal";
 export type AppStatus = "received" | "needs_info" | "in_review" | "rated" | "appealed" | "withdrawn";
 

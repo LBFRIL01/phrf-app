@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { hasRole } from "@/lib/labels";
+import { canRunRaces, hasRole } from "@/lib/labels";
 import type { Profile, Role } from "@/lib/types";
 
 /** Who is looking at this page (or nobody). Cached for one page render. */
@@ -26,4 +26,17 @@ export function back(path: string, kind: "ok" | "error", message: string): never
   const [base, hash] = path.split("#");
   const sep = base.includes("?") ? "&" : "?";
   redirect(`${base}${sep}${kind}=${encodeURIComponent(message)}${hash ? `#${hash}` : ""}`);
+}
+
+/** For race office pages: race officers and admins only. */
+export async function requireRaceOfficer(nextPath: string) {
+  const viewer = await getViewer();
+  if (!viewer.user || !viewer.profile) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
+  if (!canRunRaces(viewer.profile.role)) redirect("/races?error=" + encodeURIComponent("That page is for race officers."));
+  return viewer as typeof viewer & { profile: Profile };
+}
+
+/** Pages anyone can see; the viewer may or may not be signed in. */
+export async function optionalViewer() {
+  return getViewer();
 }

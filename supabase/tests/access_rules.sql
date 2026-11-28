@@ -254,5 +254,117 @@ do $$ begin
 end $$;
 set role authenticated;
 
+-- race management -----------------------------------------------------------
+-- an admin makes a race officer (a role name added by a later migration)
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select set_member_role('00000000-0000-0000-0000-00000000000d', 'race_officer');
+-- committee members are not race officers
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$insert into events (name, starts_on) values ('Nope', current_date)$$, 'row-level security');
+-- the race officer sets up an event (a draft at first)
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+insert into events (name, starts_on, entry_closes_on, discard_rule) values ('Wednesday Night Series 1', current_date + 7, current_date + 5, '4');
+insert into event_classes (event_id, name) select id, 'PHRF Spinnaker' from events;
+insert into races (event_id, number, course_id, distance_nm, start_type)
+  select e.id, 1, c.id, c.distance_nm, 'class' from events e, courses c where c.name = 'A';
+insert into race_starts (race_id, class_id, start_time) select r.id, c.id, '18:05' from races r, event_classes c;
+insert into event_volunteers (event_id, job) select id, 'Mark boat' from events;
+reset role;
+set role anon;
+select pg_temp.as_user(null);
+do $$ begin
+  assert (select count(*) from courses) = 4, 'anyone can see the course library';
+  assert (select count(*) from events) = 0, 'drafts are hidden from the public';
+  assert (select count(*) from races) = 0, 'races of drafts are hidden';
+end $$;
+reset role;
+set role authenticated;
+-- owners can't enter a draft
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events limit 1), 'skipper_name', 'Olive'))$$, 'Event not found');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+update events set status = 'open';
+-- an owner enters their own boat; the rating comes with it
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from boats where name = 'Windward'), 'skipper_name', 'Olive'))$$, 'waiver');
+select enter_event(jsonb_build_object('event_id', (select id from events), 'class_id', (select id from event_classes),
+  'boat_id', (select id from boats where name = 'Windward'), 'skipper_name', 'Olive Owner', 'waiver', true,
+  'emergency_contact', 'Sam', 'emergency_phone', '555-0100', 'crew', 'Pat'));
+select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from boats where name = 'Windward'), 'skipper_name', 'Olive', 'waiver', true))$$, 'already entered');
+do $$ begin
+  assert (select rating from event_entries where boat_name = 'Windward') = 87, 'entry carries the current rating';
+  assert (select emergency_phone from entry_details) = '555-0100', 'entrant sees own details';
+end $$;
+-- they can't enter someone else's boat, or edit the entry's rating or paid flag
+reset role;
+select set_config('test.trex', (select id::text from boats where name = 'T-Rex'), false);
+set role authenticated;
+select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', current_setting('test.trex'), 'skipper_name', 'Olive', 'waiver', true))$$, 'only enter boats you own');
+update event_entries set paid = true, rating = 1;
+do $$ begin assert (select rating from event_entries where boat_name = 'Windward') = 87, 'owners cannot change their rating'; end $$;
+select pg_temp.expect_error($$delete from event_entries$$, 'permission denied');
+-- a boat not on record can be typed in; it is flagged as having no rating
+select enter_event(jsonb_build_object('event_id', (select id from events), 'sail_number', '999', 'boat_name', 'Mystery', 'skipper_name', 'Olive', 'waiver', true));
+do $$ begin assert (select rating_note from event_entries where boat_name = 'Mystery') = 'No PHRF rating on record', 'unrated entry flagged'; end $$;
+-- the public sees the entry list but not private details or unposted finishes
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+insert into race_finishes (race_id, entry_id, finish_time) select r.id, en.id, '19:01:02' from races r, event_entries en where en.boat_name = 'Windward';
+insert into race_finishes (race_id, entry_id, code) select r.id, en.id, 'DNF' from races r, event_entries en where en.boat_name = 'Mystery';
+update race_finishes set finish_time = '19:01:03', note = 'Corrected from the RC sheet' where code is null;
+select pg_temp.expect_error($$delete from race_finishes$$, 'permission denied');
+do $$ begin
+  assert (select count(*) from entry_details) = 2, 'race officer sees entry details';
+  assert (select count(*) from activity where action = 'finish_changed' and details -> 'before' ->> 'time' = '19:01:02') = 1, 'score changes are logged with the old value';
+end $$;
+reset role;
+set role anon;
+select pg_temp.as_user(null);
+do $$ begin
+  assert (select count(*) from event_entries) = 2, 'public entry list';
+  assert (select count(*) from race_finishes) = 0, 'finishes hidden until results are posted';
+end $$;
+select pg_temp.expect_error($$select * from entry_details$$, 'permission denied');
+select pg_temp.expect_error($$select enter_event('{}'::jsonb)$$, 'permission denied');
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin assert (select count(*) from entry_details) = 0, 'other members cannot see entry details'; end $$;
+select pg_temp.expect_error($$select set_results_status((select id from events), 'provisional')$$, 'Only the race committee');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select set_results_status((select id from events), 'provisional');
+reset role;
+set role anon;
+do $$ begin assert (select count(*) from race_finishes) = 2, 'posted results are public'; end $$;
+reset role;
+set role authenticated;
+-- protests: filed by the entrant, late if past the time limit; private ones stay off the public schedule
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select file_protest(jsonb_build_object('event_id', (select id from events), 'race_id', (select id from races),
+  'protestor_entry', (select id from event_entries where boat_name = 'Windward'), 'protestees', '999 Mystery', 'incident', 'Port-starboard at mark 2'));
+select pg_temp.expect_error($$select file_protest(jsonb_build_object('event_id', (select id from events), 'protestor_entry', (select id from event_entries where boat_name = 'Windward' limit 0), 'incident', ''))$$, 'Describe');
+do $$ begin assert (select count(*) from protests) = 1, 'filer sees own protest'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+update protests set status = 'scheduled', hearing_at = now() + interval '1 hour';
+select file_protest(jsonb_build_object('event_id', (select id from events), 'kind', 'rule69', 'incident', 'Misconduct report'));
+update protests set private = true where kind = 'rule69';
+do $$ begin assert (select count(*) from public_hearings((select id from events))) = 1, 'private matters are not on the public schedule'; end $$;
+-- volunteers sign themselves up
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select volunteer_signup((select id from event_volunteers));
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select volunteer_signup((select id from event_volunteers))$$, 'already has that job');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+-- the owner withdraws their entry; only race officers can reinstate it
+select set_entry_status((select id from event_entries where boat_name = 'Windward'), 'withdrawn');
+select pg_temp.expect_error($$select set_entry_status((select id from event_entries where boat_name = 'Windward'), 'entered')$$, 'Only the race committee');
+-- entries close
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+update events set entry_closes_on = current_date - 1;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_name', 'Late', 'skipper_name', 'L', 'waiver', true))$$, 'Entries closed');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from boats where name = 'T-Rex'), 'skipper_name', 'Terry Elder'));
+do $$ begin assert (select count(*) from event_entries) = 3, 'race officers can enter any boat late'; end $$;
+
 reset role;
 do $$ begin raise notice 'ALL DATABASE CHECKS PASSED'; end $$;
