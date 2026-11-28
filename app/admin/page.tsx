@@ -23,7 +23,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
     <>
       <Notice ok={sp.ok} error={sp.error} />
       <h1>Admin</h1>
-      <p><Link className="button secondary" href="/admin/import">Import past applications</Link></p>
+      <p><Link className="button secondary" href="/admin/import">Import from a spreadsheet</Link></p>
 
       <h2>People and roles</h2>
       <p className="small muted">

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { TYPE_LABEL, boatTitle, formatDate, formatDateTime, hasRole } from "@/lib/labels";
 import { summarizeVotes } from "@/lib/voting";
+import { matchStandard, suggestedRating, type StandardRating } from "@/lib/standard";
 import type { Application, Boat, Owner, Rating, Settings, Vote } from "@/lib/types";
 import { SailNumber, StatusBadge } from "@/components/StatusBadge";
 import { Notice } from "@/components/Notice";
@@ -36,12 +37,13 @@ export default async function ReviewApplication({ params, searchParams }: {
   const app = data as Application & { boats: Boat; owners: Owner | null };
   const boat = app.boats;
 
-  const [votesRes, commentsRes, settingsRes, ratingsRes, activityRes] = await Promise.all([
+  const [votesRes, commentsRes, settingsRes, ratingsRes, activityRes, standardRes] = await Promise.all([
     supabase.from("votes").select("*, profiles(full_name, email)").eq("application_id", id).order("created_at"),
     supabase.from("comments").select("*, profiles(full_name, email)").eq("application_id", id).order("created_at"),
     supabase.from("settings").select("*").eq("id", 1).single(),
     supabase.from("ratings").select("*").eq("boat_id", boat.id).order("created_at", { ascending: false }),
     supabase.from("activity").select("*, profiles(full_name, email)").eq("application_id", id).order("at", { ascending: false }),
+    supabase.from("standard_ratings").select("id, design, rating, notes").is("hidden_at", null).limit(5000),
   ]);
   const votes = (votesRes.data ?? []) as (Vote & { profiles: Person })[];
   const comments = (commentsRes.data ?? []) as { id: string; author_id: string; body: string; created_at: string; hidden_at: string | null; profiles: Person }[];
@@ -58,6 +60,9 @@ export default async function ReviewApplication({ params, searchParams }: {
   }
 
   const summary = summarizeVotes(votes, settings?.quorum ?? 3);
+  const design = [boat.make, boat.model].filter(Boolean).join(" ");
+  const standards = matchStandard(design, (standardRes.data ?? []) as StandardRating[]);
+  const standardRating = suggestedRating(standards);
   const mine = votes.find((v) => v.member_id === profile.id);
   const voting = app.status === "in_review" || app.status === "appealed";
   const submittedBoat = ((app.details?.boat ?? {}) as Record<string, string>);
@@ -84,6 +89,19 @@ export default async function ReviewApplication({ params, searchParams }: {
               {boat.loa_ft && <><dt>LOA</dt><dd>{boat.loa_ft} ft</dd></>}
               <dt>Current rating</dt>
               <dd>{current.length ? current.map((r) => `${r.rating} (${r.configuration})`).join(", ") : <span className="muted">None</span>}</dd>
+              <dt>Standard rating</dt>
+              <dd>
+                {standards.length === 0 ? <span className="muted">No match for this design in the <Link href="/standards">standard list</Link></span> : (
+                  <ul className="plain">
+                    {standards.map((m) => (
+                      <li key={m.id}>
+                        <strong>{m.rating ?? "none listed"}</strong> {m.design}{!m.exact && <span className="muted"> (close match)</span>}
+                        {m.notes && <span className="muted small">: {m.notes}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
             </dl>
             {diffs.length > 0 && (
               <>
@@ -165,7 +183,7 @@ export default async function ReviewApplication({ params, searchParams }: {
                 <input type="hidden" name="application_id" value={app.id} />
                 <h3>{mine ? "Change your vote" : "Your vote"}</h3>
                 <label>Proposed rating <span className="hint">seconds per mile</span>
-                  <input name="proposed_rating" inputMode="numeric" pattern="-?\d{1,3}" defaultValue={mine?.proposed_rating ?? ""} /></label>
+                  <input name="proposed_rating" inputMode="numeric" pattern="-?\d{1,3}" defaultValue={mine?.proposed_rating ?? ""} placeholder={standardRating !== null ? `Standard ${standardRating}` : undefined} /></label>
                 <label>Adjustments and reasons <span className="hint">e.g. base 90, -3 asym, +3 fixed prop</span>
                   <textarea name="adjustments" defaultValue={mine?.adjustments ?? ""} /></label>
                 <label>Comment<input name="comment" defaultValue={mine?.comment ?? ""} /></label>
@@ -219,7 +237,8 @@ export default async function ReviewApplication({ params, searchParams }: {
                     <input type="hidden" name="application_id" value={app.id} />
                     <h3>Issue rating</h3>
                     {!summary.quorumMet && <p className="notice warn small">Quorum has not been reached yet.</p>}
-                    <label>Final rating *<input name="rating" required inputMode="numeric" pattern="-?\d{1,3}" defaultValue={summary.median ?? ""} /></label>
+                    <label>Final rating *<input name="rating" required inputMode="numeric" pattern="-?\d{1,3}" defaultValue={summary.median ?? standardRating ?? ""} /></label>
+                    {summary.median === null && standardRating !== null && <p className="small muted" style={{ margin: 0 }}>Filled in from the standard rating for this design, since nobody has voted yet.</p>}
                     <label>Configuration
                       <select name="configuration" defaultValue="Spinnaker">
                         <option>Spinnaker</option><option>Non-spinnaker</option><option>Jib and main</option><option>Cruising</option>

@@ -203,7 +203,7 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   await brooke.waitForSelector('text=4 applications found');
   await brooke.screenshot({ path: SP + '/shot-import.png', fullPage: true });
   await brooke.click('button:has-text("Import 4 applications")');
-  await brooke.waitForSelector('text=Imported 4 applications');
+  await brooke.waitForSelector('text=Imported inventory.csv');
   assert(sql("select count(*) from boats") === '4', 'boats after import (USA 1234 reused)');
   assert(sql("select count(*) from applications where source='import'") === '4', 'imported apps');
   await brooke.goto(BASE + '/committee/boats');
@@ -216,7 +216,53 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   assert(sql("select rating from ratings where withdrawn_at is null") === '87', 'rating kept after undo');
   ok('Undo import removes exactly what it added');
 
-  // 10. phone view + manifest
+  // 10. Standard ratings list, then ratings already assigned (pursuit sheet)
+  fs.writeFileSync(SP + '/standard.csv', ['Design,PHRF,Notes', 'J 105,87,', 'Santana 22,250,', 'Hunter 30 SD,186,+6 for non stock 115 Genoa', 'Hinkley Southwester 42,,'].join('\n'));
+  await brooke.goto(BASE + '/admin/import');
+  await brooke.check('input[value=standard_ratings]');
+  await brooke.setInputFiles('input[type=file]', SP + '/standard.csv');
+  await brooke.waitForSelector('text=4 standard ratings found');
+  await brooke.click('button:has-text("Import 4 standard ratings")');
+  await brooke.waitForSelector('text=Imported standard.csv');
+  assert(sql("select count(*) from standard_ratings") === '4', 'standard list loaded');
+  await owner.goto(BASE + '/standards?q=j-105');
+  assert(await owner.locator('tr', { hasText: 'J 105' }).locator('text=87').count() === 1, 'owner can look up the standard list');
+  assert(await owner.locator('summary:has-text("Edit")').count() === 0, 'owner cannot edit');
+  await brooke.goto(BASE + '/standards?q=santana');
+  await brooke.click('summary:has-text("Edit")');
+  await brooke.fill('details[open] input[name=rating]', '248');
+  await brooke.click('details[open] button:has-text("Save")');
+  await brooke.waitForSelector('text=Saved Santana 22');
+  assert(sql("select rating from standard_ratings where design='Santana 22'") === '248', 'admin edit');
+  await brooke.goto(`${BASE}/committee/applications/${appId}`);
+  assert((await brooke.locator('dd', { hasText: 'J 105' }).innerText()).includes('87'), 'standard rating shown on review page');
+  ok('Standard ratings: loaded from CSV, searchable by owners, edited by admin, shown on the application review');
+
+  fs.writeFileSync(SP + '/pursuit.csv', [
+    'Boat Name,Skipper,Boat Make,Sail No.,PHRF Rating,Provisional,Configuration,Times Verified,Course A start',
+    'Windward,Olive Owner,J 105,USA-1234,87,,,7/2/24,18:14:38',
+    'Sandy,Steve Hamilton,Santana 22,646,248p,,,2/1/25,17:57:27',
+    'Any ODR J22,Any ODR J22,J-22 (ODR),,180,,,7/2/24,18:04:46',
+  ].join('\n'));
+  await brooke.goto(BASE + '/admin/import');
+  await brooke.check('input[value=ratings]');
+  await brooke.setInputFiles('input[type=file]', SP + '/pursuit.csv');
+  await brooke.waitForSelector('text=2 boat ratings found');
+  await brooke.click('button:has-text("Import 2 boat ratings")');
+  await brooke.waitForSelector('text=Imported pursuit.csv');
+  assert(await brooke.locator('td', { hasText: '1 added, 1 already up to date, 1 new boats' }).count() === 1, 'import summary');
+  assert(sql("select count(*) from boats where sail_number='USA 1234'") === '1', 'Windward matched, not duplicated');
+  assert(sql("select r.adjustments from ratings r join boats b on b.id=r.boat_id where b.name='Sandy'") === 'Provisional', 'provisional noted');
+  await anon.goto(BASE + '/?q=sandy');
+  assert(await anon.locator('tr', { hasText: 'Sandy' }).locator('text=248').count() === 1, 'imported rating on public list');
+  await brooke.goto(BASE + '/admin/import');
+  await brooke.locator('tr', { hasText: 'pursuit.csv' }).locator('button:has-text("Undo import")').click();
+  await brooke.waitForSelector('text=Import undone');
+  assert(sql("select count(*) from boats where name='Sandy'") === '0', 'undo ratings import');
+  assert(sql("select count(*) from ratings where withdrawn_at is null") === '1', 'Windward rating untouched');
+  ok('Ratings already assigned: matched to existing boats, identical rating left alone, provisional noted, published, undone');
+
+  // 11. phone view + manifest
   const phone = await (await browser.newContext({ ...require('playwright').devices['iPhone 13'] })).newPage();
   await phone.goto(BASE + '/');
   await phone.screenshot({ path: SP + '/shot-phone.png' });

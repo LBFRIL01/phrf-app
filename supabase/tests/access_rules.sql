@@ -162,5 +162,97 @@ do $$ begin
 end $$;
 set role authenticated;
 
+
+-- standard ratings: anyone signed in can read, only admins change; loads are undoable
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select import_standard_ratings('[{"design":"J 105","rating":"87"}]'::jsonb)$$, 'Only an admin');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select import_standard_ratings('[{"rating":"87"}]'::jsonb)$$, 'design');
+select import_standard_ratings('[{"design":"J 105","rating":"87"},{"design":"Hunter 30 SD","rating":"180"},
+  {"design":"Hunter 30 SD","rating":"186","notes":"+6 for non stock 115 Genoa"},{"design":"Hinkley Southwester 42","rating":""}]'::jsonb, 'base-2023.csv');
+select import_standard_ratings('[{"design":"J-105","rating":"87"},{"design":"Tartan 10","rating":"126"}]'::jsonb, 'again.csv');
+reset role;
+do $$ begin
+  assert (select count(*) from standard_ratings) = 5, 'identical row skipped, new one added';
+  assert (select rating from standard_ratings where design = 'Hinkley Southwester 42') is null, 'blank rating kept';
+  assert (select summary ->> 'skipped' from import_batches where file_name = 'again.csv') = '1', 'summary counts skipped';
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin assert (select count(*) from standard_ratings) = 5, 'owners can look up standard ratings'; end $$;
+select pg_temp.expect_error($$insert into standard_ratings (design, rating) values ('Fake 1', 1)$$, 'row-level security');
+update standard_ratings set rating = 1 where design = 'J 105';
+do $$ begin assert (select rating from standard_ratings where design = 'J 105') = 87, 'owners cannot edit the list'; end $$;
+select pg_temp.expect_error($$delete from standard_ratings$$, 'permission denied');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update standard_ratings set rating = 88 where design = 'J 105';
+update standard_ratings set hidden_at = now() where design = 'Tartan 10';
+select import_standard_ratings('[{"design":"J 105","rating":"90"}]'::jsonb, 'replace.csv', true);
+do $$ begin assert (select count(*) from standard_ratings where hidden_at is null) = 1, 'replace hides the old list'; end $$;
+select undo_import((select id from import_batches where file_name = 'replace.csv'));
+do $$ begin
+  assert (select count(*) from standard_ratings where hidden_at is null) = 4, 'undo brings the old list back (hidden row stays hidden)';
+  assert (select rating from standard_ratings where design = 'J 105') = 88, 'admin edit kept';
+end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin assert (select count(*) from standard_ratings) = 4, 'hidden rows are not shown to owners'; end $$;
+
+-- ratings already assigned (for example the pursuit sheet)
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select import_ratings('[]'::jsonb)$$, 'Only an admin');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select import_ratings('[{"boat_name":"X","rating":"12p"}]'::jsonb)$$, 'whole number');
+select pg_temp.expect_error($$select import_ratings('[{"owner_name":"X","rating":"12"}]'::jsonb)$$, 'sail number or a boat name');
+reset role;
+-- existing boats: Drifter (no sail, rated 200), Kinderspel² with a sail, Merlin a Cal 33, T-Rex a Tartan 10
+insert into boats (sail_number, name, make, model) values ('430', 'Kinderspel²', 'J/Boats', 'J/105'),
+  ('125', 'Merlin', 'Cal', '33'), ('183', 'T-Rex', 'Tartan', '10');
+insert into owners (full_name) values ('Terry Elder');
+insert into boat_owners (boat_id, owner_id) select b.id, o.id from boats b, owners o where b.name = 'T-Rex' and o.full_name = 'Terry Elder';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select import_ratings('[
+  {"boat_name":"Drifter","owner_name":"No Email Ned","rating":"200","effective_on":"2024-07-02"},
+  {"boat_name":"Kinderspel2","owner_name":"John Bell","sail_number":"430","make":"J","model":"105","rating":"87"},
+  {"boat_name":"Merlin","make":"Macintosh","model":"47","rating":"129"},
+  {"boat_name":"T-Rex","owner_name":"Fred Soward","make":"Tartan","model":"10","rating":"126"},
+  {"boat_name":"Gypsey Rover","owner_name":"Bill Downey","sail_number":"270","rating":"126"},
+  {"boat_name":"Independence","owner_name":"Steve Indralunas","sail_number":"270","rating":"126"},
+  {"boat_name":"Biggles","owner_name":"Rick Bell","sail_number":"102","make":"Leopard","model":"43","rating":"141"},
+  {"boat_name":"Biggles","owner_name":"Rick Bell","sail_number":"102","make":"Leopard","model":"43 OV","rating":"135","configuration":"OV"},
+  {"boat_name":"Vesper","owner_name":"Rick Bell","make":"J97e","rating":"105","notes":"Provisional"},
+  {"boat_name":"Windward","sail_number":"USA-1234","rating":"99"}
+]'::jsonb, 'pursuit.csv');
+reset role;
+do $$ declare s jsonb; begin
+  s := (select summary from import_batches where file_name = 'pursuit.csv');
+  assert (s ->> 'unchanged')::int = 1, 'identical Drifter rating left alone: ' || s;
+  assert (s ->> 'added')::int = 9, 'nine ratings added: ' || s;
+  assert (s ->> 'replaced')::int = 1, 'Windward rating replaced: ' || s;
+  assert (select count(*) from boats where name ilike 'kinderspel%') = 1, 'Kinderspel² matched by sail despite spelling';
+  assert (select count(*) from boats where name = 'Merlin') = 2, 'a different Merlin (other design) is a new boat';
+  assert (select count(*) from boats where name = 'T-Rex') = 1, 'T-Rex matched by name and design';
+  assert (select count(*) from boat_owners bo join boats b on b.id = bo.boat_id where b.name = 'T-Rex') = 1, 'T-Rex keeps its current owner only';
+  assert (select count(*) from boats where sail_number = '270') = 2, 'two boats sharing a sail number stay separate';
+  assert (select count(*) from boats where name = 'Biggles') = 1, 'Biggles is one boat';
+  assert (select count(*) from public_ratings() where boat_name = 'Biggles') = 2, 'with two configurations';
+  assert (select count(*) from owners where full_name = 'Rick Bell') = 1, 'one Rick Bell';
+  assert (select rating from public_ratings() where boat_name = 'Windward') = 99, 'new rating published';
+  assert (select adjustments from ratings r join boats b on b.id = r.boat_id where b.name = 'Vesper') = 'Provisional', 'note kept';
+  assert (select effective_on from ratings r join boats b on b.id = r.boat_id where b.name = 'Drifter' and withdrawn_at is null) is not null, 'date kept';
+end $$;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select undo_import((select id from import_batches where file_name = 'pursuit.csv'));
+reset role;
+do $$ begin
+  assert (select rating from public_ratings() where boat_name = 'Windward') = 87, 'undo restores the replaced rating';
+  assert (select count(*) from boats where name in ('Biggles', 'Vesper', 'Gypsey Rover', 'Independence')) = 0, 'undo removes new boats';
+  assert (select count(*) from boats where name in ('T-Rex', 'Kinderspel²')) = 2, 'undo keeps boats that were already there';
+  assert (select count(*) from owners where full_name in ('Rick Bell', 'Fred Soward', 'John Bell')) = 0, 'undo removes new owners';
+  assert (select count(*) from ratings r join boats b on b.id = r.boat_id where b.name = 'Kinderspel²') = 0, 'undo removes added ratings';
+end $$;
+set role authenticated;
+
 reset role;
 do $$ begin raise notice 'ALL DATABASE CHECKS PASSED'; end $$;
