@@ -29,7 +29,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       <p className="small muted">
         Anyone who signs in starts as a boat owner. To add a committee member, ask them to sign in once, then change their
         role here. <strong>Committee members</strong> review, discuss and vote. The <strong>rating chair</strong> also opens
-        and closes voting and issues ratings. <strong>Admins</strong> can do everything, including this page. Keep at least
+        and closes voting and issues ratings. <strong>Race officers</strong> run regattas: entries, finishes, results and
+        protests (they are not on the rating committee). <strong>Admins</strong> can do everything, including this page. Keep at least
         two admins so the app never depends on one person.
       </p>
       <form className="row" style={{ marginBottom: 8 }}>
