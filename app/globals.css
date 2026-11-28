@@ -97,3 +97,5 @@ dl.facts dd { margin: 0; }
 .diff { background: var(--warn-bg); }
 .show-sm { display: none; }
 @media (max-width: 600px) { .hide-sm { display: none; } .show-sm { display: block; } }
+.plain { list-style: none; padding: 0; margin: 0; }
+label.checkbox { font-weight: 400; display: flex; align-items: flex-start; gap: 2px; }

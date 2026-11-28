@@ -56,3 +56,10 @@ export function boatTitle(b: { name?: string | null; sail_number: string | null 
   const sail = b.sail_number || SAIL_NEEDED;
   return b.name ? `${b.name} (${sail})` : sail;
 }
+
+export type ImportKind = "applications" | "ratings" | "standard_ratings";
+export const IMPORT_KIND_LABEL: Record<ImportKind, string> = {
+  applications: "Past applications",
+  ratings: "Ratings already assigned",
+  standard_ratings: "Standard ratings list",
+};

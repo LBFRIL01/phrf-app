@@ -28,6 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav aria-label="Main">
               <Link href="/">Ratings</Link>
               <Link href="/apply">Apply</Link>
+              {profile && <Link href="/standards">Standard ratings</Link>}
               {profile && <Link href="/my">My applications</Link>}
               {hasRole(role, "committee") && <Link href="/committee">Committee</Link>}
               {hasRole(role, "committee") && <Link href="/committee/boats">Boats</Link>}

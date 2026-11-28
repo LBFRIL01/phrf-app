@@ -48,7 +48,8 @@ To bring them in:
 
 1. Open the spreadsheet in Google Sheets and choose **File → Download →
    Comma-separated values (.csv)**.
-2. In the app go to **Admin → Import past applications** and pick the file.
+2. In the app go to **Admin → Import from a spreadsheet**, choose **Past
+   applications**, and pick the file.
 3. Check the preview. Problems are listed by row; anything marked as an error
    must be fixed in the spreadsheet first. Unrecognized columns are kept as
    extra details.
@@ -61,6 +62,29 @@ it is filled in automatically when the owner applies online with the same
 boat name. The template linked on the import page shows
 every column the app understands. Attachments stay in Google Drive: put the
 folder link in the "Drive folder" column and it appears on the application.
+
+## Ratings already assigned
+
+Ratings that were issued before the app (for example the pursuit start sheet)
+load the same way: choose **Ratings already assigned** on the import page.
+Each boat is matched to the one already in the app by sail number, or by boat
+name when there is no sail number (the sail number is then filled in). A
+rating the boat already has is left alone; a different one replaces it and the
+old one stays in the boat's history. A rating ending in **p** is recorded as
+provisional. Lines for a whole class ("Any ODR J22") are skipped. Undo works
+as for applications and brings back any rating that was replaced.
+
+## Standard ratings
+
+**Standard ratings** (in the menu once signed in) is the base handicap list for
+common designs. On each application the committee sees the base rating for
+that design; when the design matches exactly and nobody has voted yet, the
+chair's rating box is filled in with it as a starting point.
+
+Admins can fix a line (press **Edit**), hide a line, or add a design on that
+page. To load a newer complete list, choose **Standard ratings list** on the
+import page and tick **This is a complete new list**; the old list is hidden,
+not deleted, and **Undo import** brings it back.
 
 ## Making changes to the app
 
