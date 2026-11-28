@@ -365,6 +365,26 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   assert(await brooke.locator('td', { hasText: 'Score recorded' }).count() === 2, 'score changes in the record');
   ok('Protest filed by the entrant; hearing scheduled and shown publicly; every score in the record');
 
+  // 13. Course library: write a course as its marks; distance from the chart
+  await brooke.goto(BASE + '/race-office/courses');
+  assert(await brooke.locator('#marks ~ .table-wrap tbody tr').count() === 18, '18 chart marks listed');
+  await brooke.click('summary:has-text("Course F")');
+  const fForm = brooke.locator('details[open] form:has([name=mark_list])');
+  await fForm.locator('[name=mark_list]').fill('gap 5 Gap');
+  await fForm.locator('[name=distance_from_marks]').check();
+  await fForm.locator('button:has-text("Save")').click();
+  await brooke.waitForSelector('text=Course F saved: 6.15 nm from the marks');
+  await brooke.click('summary:has-text("Course F")');
+  assert(await brooke.locator('details[open] td', { hasText: 'GAP → 5' }).count() === 1, 'legs shown');
+  const bCard = brooke.locator('details', { has: brooke.locator('summary:has-text("Course B")') });
+  await bCard.locator('summary').click();
+  await bCard.locator('[name=mark_list]').fill('GAP 99 GAP');
+  await bCard.locator('button:has-text("Save")').first().click();
+  await brooke.waitForSelector('text=Not on the mark list: 99');
+  await anon.goto(BASE + '/start-times?course=F');
+  assert(await anon.locator('text=Course F · 6.15 nm').count() === 1, 'start times use the chart distance');
+  ok('Course written as marks (GAP 5 GAP) gets its distance from the chart; unknown marks are refused');
+
   await phone.goto(BASE + '/start-times');
   assert(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'start times fit a phone');
   await phone.goto(`${BASE}/races/${eventId}`);

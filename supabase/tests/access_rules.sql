@@ -366,5 +366,18 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from boats where name = 'T-Rex'), 'skipper_name', 'Terry Elder'));
 do $$ begin assert (select count(*) from event_entries) = 3, 'race officers can enter any boat late'; end $$;
 
+-- race marks: anyone can read the chart positions; only race officers change them
+reset role;
+set role anon;
+do $$ begin assert (select count(*) from race_marks) = 18, 'the 18 chart marks are public'; end $$;
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$insert into race_marks (code, lat, lon) values ('X', 27, -97)$$, 'row-level security');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
+insert into race_marks (code, lat, lon) values ('Temp', 27.8, -97.3);
+select pg_temp.expect_error($$insert into race_marks (code, lat, lon) values ('gap', 27.8, -97.3)$$, 'duplicate');
+update courses set mark_codes = array['GAP', '5', 'GAP'], distance_from_marks = true, distance_nm = 6.15 where name = 'F';
+
 reset role;
 do $$ begin raise notice 'ALL DATABASE CHECKS PASSED'; end $$;

@@ -99,9 +99,13 @@ course's reference rating (225) starts at the reference time, and each second
 per mile slower starts *distance* seconds earlier. Racers can search for
 their boat and change the reference time. The page keeps working offline once
 it has been opened. Course distances and reference times are on **Race office
-→ Course library**. Courses A, B, E and F were filled in from the May 2025
-pursuit sheet by working back from its start times; check them against the
-course chart.
+→ Course library**. Write each course as its marks in order (for example
+`GAP 5 GAP`) and tick *Work out the distance from the marks*: the app adds
+up the legs from the mark positions on the CCYC Corpus Christi Bay Race
+Course Marks chart (rev. 2/1/2010), which are listed on the same page and can
+be edited or added to. Computed legs agree with the chart's distance table to
+within about 0.02 nm. Courses A, B, E and F start with distances worked back
+from the May 2025 pursuit sheet until their marks are entered.
 
 **An event, start to finish.**
 
