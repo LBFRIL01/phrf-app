@@ -10,7 +10,9 @@ export type ResultsStatus = "hidden" | "provisional" | "final";
 export interface Course {
   id: string; name: string; description: string | null; marks: string | null; distance_nm: number | null;
   chart_url: string | null; pursuit_ref_rating: number; pursuit_ref_time: string; sort_order: number; hidden_at: string | null;
+  mark_codes: string[] | null; distance_from_marks: boolean;
 }
+export interface RaceMark { id: string; code: string; description: string | null; lat: number; lon: number; sort_order: number; hidden_at: string | null }
 export interface Series { id: string; name: string; season: number | null; description: string | null; discard_rule: string; hidden_at: string | null }
 export interface RaceEvent {
   id: string; name: string; series_id: string | null; starts_on: string; ends_on: string | null; venue: string | null;
