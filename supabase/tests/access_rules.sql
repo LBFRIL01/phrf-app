@@ -66,7 +66,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect_error($$insert into votes (application_id, proposed_rating) select id, 90 from applications where number like '%0001'$$, 'Voting is closed');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select set_application_status((select id from applications where number like '%0001'), 'in_review');
-do $$ begin assert (select review_deadline from applications where number like '%0001') = current_date + 7, 'default window'; end $$;
+do $$ begin assert (select review_deadline from applications where number like '%0001') = current_date + 14, 'default window is two weeks'; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 insert into votes (application_id, proposed_rating, adjustments) select id, 90, '-6 asym' from applications where number like '%0001';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
@@ -80,7 +80,11 @@ select pg_temp.expect_error($$select finalize_application((select id from applic
 
 -- chair issues a rating; public list shows it
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-select finalize_application((select id from applications where number like '%0001'), 87, 'Spinnaker', '-6 asym');
+select pg_temp.expect_error($$select set_application_status((select id from applications where number like '%0002'), 'in_review', current_date + 7)$$, 'two weeks');
+select finalize_application((select id from applications where number like '%0001'), 87, false, '-6 asym');
+do $$ begin
+  assert (select expires_on from ratings where rating = 87) = make_date(extract(year from current_date)::int, 12, 31), 'valid until December 31';
+end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect_error($$update votes set proposed_rating = 80$$, 'Voting is closed');
 reset role; set role anon;
@@ -228,17 +232,18 @@ do $$ declare s jsonb; begin
   s := (select summary from import_batches where file_name = 'pursuit.csv');
   assert (s ->> 'unchanged')::int = 1, 'identical Drifter rating left alone: ' || s;
   assert (s ->> 'added')::int = 9, 'nine ratings added: ' || s;
-  assert (s ->> 'replaced')::int = 1, 'Windward rating replaced: ' || s;
+  assert (s ->> 'replaced')::int = 2, 'Windward and Biggles ratings replaced: ' || s;
   assert (select count(*) from boats where name ilike 'kinderspel%') = 1, 'Kinderspel² matched by sail despite spelling';
   assert (select count(*) from boats where name = 'Merlin') = 2, 'a different Merlin (other design) is a new boat';
   assert (select count(*) from boats where name = 'T-Rex') = 1, 'T-Rex matched by name and design';
   assert (select count(*) from boat_owners bo join boats b on b.id = bo.boat_id where b.name = 'T-Rex') = 1, 'T-Rex keeps its current owner only';
   assert (select count(*) from boats where sail_number = '270') = 2, 'two boats sharing a sail number stay separate';
   assert (select count(*) from boats where name = 'Biggles') = 1, 'Biggles is one boat';
-  assert (select count(*) from public_ratings() where boat_name = 'Biggles') = 2, 'with two configurations';
+  assert (select count(*) from ratings r join boats b on b.id = r.boat_id where b.name = 'Biggles' and r.withdrawn_at is null) = 1, 'one rating per boat';
   assert (select count(*) from owners where full_name = 'Rick Bell') = 1, 'one Rick Bell';
   assert (select rating from public_ratings() where boat_name = 'Windward') = 99, 'new rating published';
-  assert (select adjustments from ratings r join boats b on b.id = r.boat_id where b.name = 'Vesper') = 'Provisional', 'note kept';
+  assert (select provisional from ratings r join boats b on b.id = r.boat_id where b.name = 'Vesper'), 'provisional flag set';
+  assert (select provisional from public_ratings() where boat_name = 'Vesper'), 'P shown on the public list';
   assert (select effective_on from ratings r join boats b on b.id = r.boat_id where b.name = 'Drifter' and withdrawn_at is null) is not null, 'date kept';
 end $$;
 set role authenticated;
@@ -378,6 +383,37 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 insert into race_marks (code, lat, lon) values ('Temp', 27.8, -97.3);
 select pg_temp.expect_error($$insert into race_marks (code, lat, lon) values ('gap', 27.8, -97.3)$$, 'duplicate');
 update courses set mark_codes = array['GAP', '5', 'GAP'], distance_from_marks = true, distance_nm = 6.15 where name = 'F';
+
+
+-- handbook: final ratings move at most 6 a year unless the chair gives a reason;
+-- the committee removes the P; multihulls go to TOMA
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select * from submit_application('{"type":"change","owner":{"full_name":"Olive Owner"},"boat":{"sail_number":"USA 1234"}}'::jsonb);
+select pg_temp.expect_error($$select * from submit_application('{"type":"new","owner":{"full_name":"Olive Owner"},"boat":{"sail_number":"CAT 1","hull_type":"Multihull (catamaran or trimaran)"}}'::jsonb)$$, 'TOMA');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select set_application_status((select max(id::text)::uuid from applications where type = 'change' and status = 'received'
+  and boat_id = (select id from boats where sail_number = 'USA 1234')), 'in_review');
+reset role;
+create temp table t_app as select id from applications where type = 'change' and status = 'in_review' and boat_id = (select id from boats where sail_number = 'USA 1234') order by created_at desc limit 1;
+grant select on t_app to authenticated;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select finalize_application((select id from t_app), 96)$$, 'at most 6');
+select finalize_application((select id from t_app), 96, false, null, null, null, null, 'New 165% genoa reported');
+do $$ begin
+  assert (select rating from public_ratings() where sail_number = 'USA 1234') = 96, 'change over 6 allowed with a reason';
+  assert (select decision_notes from applications where id = (select id from t_app)) like '%165% genoa%', 'reason recorded';
+end $$;
+select reopen_application((select id from t_app), 'test');
+select finalize_application((select id from t_app), 99, true, null, null, null, null, 'Re-rated as provisional after rig change');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select make_rating_final((select id from ratings where rating = 99))$$, 'Only the rating chair');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin assert (select provisional from public_ratings() where sail_number = 'USA 1234'), 'issued as provisional'; end $$;
+select make_rating_final((select id from ratings where rating = 99));
+do $$ begin assert not (select provisional from public_ratings() where sail_number = 'USA 1234'), 'P removed'; end $$;
+select make_rating_provisional((select id from ratings where rating = 99));
+do $$ begin assert (select provisional from public_ratings() where sail_number = 'USA 1234'), 'P put back'; end $$;
 
 reset role;
 do $$ begin raise notice 'ALL DATABASE CHECKS PASSED'; end $$;

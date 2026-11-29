@@ -71,13 +71,19 @@ export async function finalize(f: FormData) {
   const { supabase } = await requireRole("chair", appPath(id));
   const rating = intOrNull(s(f, "rating"));
   if (rating === null || Number.isNaN(rating)) back(appPath(id), "error", "Enter the final rating as a whole number.");
+  // Handbook Art. V 6: ratings normally move in steps of 3 sec/mile.
+  if (rating % 3 !== 0 && !f.get("odd_ok")) {
+    back(appPath(id), "error", `${rating} is not a step of 3. Ratings normally move in steps of 3 seconds a mile; tick "Not a step of 3 on purpose" to issue it anyway.`);
+  }
+  const provisional = Boolean(f.get("provisional"));
   const { error } = await supabase.rpc("finalize_application", {
-    p_app: id, p_rating: rating, p_configuration: s(f, "configuration") || "Spinnaker",
+    p_app: id, p_rating: rating, p_provisional: provisional,
     p_adjustments: s(f, "adjustments") || null, p_notes: s(f, "notes") || null,
     p_effective: s(f, "effective") || null, p_expires: s(f, "expires") || null,
+    p_override_reason: s(f, "override_reason") || null,
   });
   if (error) back(appPath(id), "error", error.message);
-  back(appPath(id), "ok", `Rating ${rating} issued and published. Use "Undo rating" if this was a mistake.`);
+  back(appPath(id), "ok", `Rating ${rating}${provisional ? "P" : ""} issued and published. Use "Undo rating" if this was a mistake.`);
 }
 
 export async function reopen(f: FormData) {
@@ -127,4 +133,14 @@ export async function updateBoat(f: FormData) {
   if (error) back(path, "error", error.message);
   await supabase.rpc("log_boat_edit", { p_boat: id, p_changes: changes });
   back(path, "ok", "Boat record saved. The previous values are kept in the history below.");
+}
+
+export async function setProvisional(f: FormData) {
+  const ratingId = s(f, "rating_id");
+  const ret = s(f, "return") || "/committee";
+  const { supabase } = await requireRole("chair", ret);
+  const makeFinal = s(f, "final") === "1";
+  const { error } = await supabase.rpc(makeFinal ? "make_rating_final" : "make_rating_provisional", { p_rating: ratingId });
+  if (error) back(ret, "error", error.message);
+  back(ret, "ok", makeFinal ? "P removed: the rating is now final." : "The rating is provisional (P) again.");
 }

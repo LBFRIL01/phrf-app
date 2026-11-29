@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { formatDate } from "@/lib/labels";
+import { formatDate, ratingLabel } from "@/lib/labels";
 import { Notice } from "@/components/Notice";
 import { SailNumber } from "@/components/StatusBadge";
 
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 interface PublicRating {
   boat_id: string; sail_number: string | null; boat_name: string | null; make: string | null; model: string | null;
-  year: number | null; rating: number; configuration: string; effective_on: string; expires_on: string | null;
+  year: number | null; rating: number; provisional: boolean; effective_on: string; expires_on: string | null;
 }
 
 export default async function RatingsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -27,7 +27,8 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
       <Notice ok={sp.ok} error={sp.error} />
       <h1>Current ratings</h1>
       <p className="muted">
-        PHRF ratings in seconds per mile. Need a rating? <Link href="/apply">Apply online</Link>.
+        PHRF ratings in seconds per mile, one per boat, valid through December 31. A <strong>P</strong> marks a
+        provisional rating. Need a rating? <Link href="/apply">Apply online</Link>.
       </p>
       <p className="notice ok">
         Racing a pursuit race? <Link href="/start-times"><strong>Find your start time</strong></Link> for each course.
@@ -45,16 +46,15 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>Sail</th><th>Boat</th><th>Design</th><th className="num">Rating</th><th className="hide-sm">Config</th><th className="hide-sm">Valid</th></tr>
+            <tr><th>Sail</th><th>Boat</th><th>Design</th><th className="num">Rating</th><th className="hide-sm">Valid</th></tr>
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.boat_id + r.configuration}>
+              <tr key={r.boat_id}>
                 <td><SailNumber value={r.sail_number} /></td>
                 <td>{r.boat_name}</td>
-                <td>{[r.make, r.model].filter(Boolean).join(" ")}{r.year ? ` (${r.year})` : ""}{r.configuration !== "Spinnaker" && <div className="small muted show-sm">{r.configuration}</div>}</td>
-                <td className="num"><strong>{r.rating}</strong></td>
-                <td className="hide-sm">{r.configuration}</td>
+                <td>{[r.make, r.model].filter(Boolean).join(" ")}{r.year ? ` (${r.year})` : ""}</td>
+                <td className="num"><strong>{ratingLabel(r)}</strong></td>
                 <td className="small hide-sm">
                   {formatDate(r.effective_on)}
                   {r.expires_on && <> to {formatDate(r.expires_on)}{r.expires_on < today && <span className="badge badge-needs_info" style={{ marginLeft: 6 }}>Expired</span>}</>}
@@ -62,7 +62,7 @@ export default async function RatingsPage({ searchParams }: { searchParams: Prom
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={6} className="muted">{q ? "No boats match that search." : "No ratings published yet."}</td></tr>
+              <tr><td colSpan={5} className="muted">{q ? "No boats match that search." : "No ratings published yet."}</td></tr>
             )}
           </tbody>
         </table>

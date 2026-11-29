@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ratingLabel } from "@/lib/labels";
 import { requireRole } from "@/lib/auth";
 import type { Boat, Rating } from "@/lib/types";
 import { SailNumber } from "@/components/StatusBadge";
@@ -9,9 +10,9 @@ export default async function Boats({ searchParams }: { searchParams: Promise<Re
   const sp = await searchParams;
   const { supabase } = await requireRole("committee", "/committee/boats");
   const { data } = await supabase.from("boats")
-    .select("*, ratings(rating, configuration, withdrawn_at), boat_owners(relation, owners(full_name))")
+    .select("*, ratings(rating, provisional, withdrawn_at), boat_owners(relation, owners(full_name))")
     .order("sail_number", { nullsFirst: true }).order("name").limit(2000);
-  type Row = Boat & { ratings: Pick<Rating, "rating" | "configuration" | "withdrawn_at">[]; boat_owners: { relation: string; owners: { full_name: string } | null }[] };
+  type Row = Boat & { ratings: Pick<Rating, "rating" | "provisional" | "withdrawn_at">[]; boat_owners: { relation: string; owners: { full_name: string } | null }[] };
   const all = (data ?? []) as Row[];
   const q = (sp.q ?? "").toLowerCase().trim();
   const rows = q ? all.filter((b) => [b.sail_number, b.name, b.make, b.model, ...b.boat_owners.map((o) => o.owners?.full_name)]
@@ -35,7 +36,7 @@ export default async function Boats({ searchParams }: { searchParams: Promise<Re
                 <td>{b.name}</td>
                 <td>{[b.make, b.model].filter(Boolean).join(" ")}{b.year ? ` (${b.year})` : ""}</td>
                 <td>{b.boat_owners.map((o) => o.owners?.full_name).filter(Boolean).join(", ")}</td>
-                <td className="num">{b.ratings.filter((r) => !r.withdrawn_at).map((r) => `${r.rating}${r.configuration !== "Spinnaker" ? ` ${r.configuration}` : ""}`).join(", ")}</td>
+                <td className="num">{b.ratings.filter((r) => !r.withdrawn_at).map(ratingLabel).join(", ")}</td>
               </tr>
             ))}
           </tbody>

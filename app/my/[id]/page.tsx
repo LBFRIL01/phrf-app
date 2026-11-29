@@ -20,6 +20,8 @@ export default async function MyApplication({ params, searchParams }: {
   const { data } = await supabase.from("applications").select("*, boats(*)").eq("id", id).maybeSingle();
   if (!data) notFound();
   const app = data as Application & { boats: Boat };
+  const { data: issued } = await supabase.from("ratings").select("rating, provisional, expires_on")
+    .eq("application_id", id).is("withdrawn_at", null).maybeSingle();
   const { data: events } = await supabase.from("activity").select("at, action, details")
     .eq("application_id", id).order("at", { ascending: false });
   const lastNote = (events ?? []).find((e) => e.action === "status_changed" && e.details?.note)?.details?.note as string | undefined;
@@ -33,9 +35,14 @@ export default async function MyApplication({ params, searchParams }: {
       <div className="card">
         <p style={{ marginTop: 0 }}><StatusBadge status={app.status} /> <span className="muted">{TYPE_LABEL[app.type]} · received {formatDate(app.received_at)}</span></p>
         <p>{STATUS_HELP[app.status]}</p>
+        {(app.status === "in_review" || app.status === "appealed") && app.review_deadline && (
+          <p className="notice ok">The committee&apos;s review closes on <strong>{formatDate(app.review_deadline)}</strong>. You are welcome to take part and to send
+            the committee anything that helps before then, but you don&apos;t have to.</p>
+        )}
         {lastNote && app.status === "needs_info" && <p className="notice warn"><strong>From the committee:</strong> {lastNote}</p>}
         {app.status === "rated" && (
-          <p>Rating: <span className="big-number">{app.final_rating}</span> seconds per mile{app.decided_at ? `, issued ${formatDate(app.decided_at)}` : ""}.
+          <p>Rating: <span className="big-number">{app.final_rating}{issued?.provisional ? "P" : ""}</span> seconds per mile{app.decided_at ? `, issued ${formatDate(app.decided_at)}` : ""}{issued?.expires_on ? `, valid through ${formatDate(issued.expires_on)}` : ""}.
+            {issued?.provisional && <><br /><span className="small">P means provisional: the committee watches the boat&apos;s results for at least four regattas before the rating becomes final, and may change it by more than 6 seconds a mile in that time.</span></>}
             {app.decision_notes && <><br /><span className="muted">{app.decision_notes}</span></>}</p>
         )}
       </div>
@@ -61,7 +68,8 @@ export default async function MyApplication({ params, searchParams }: {
 
 function describe(action: string, d: Record<string, unknown>) {
   if (action === "submitted") return "Submitted";
-  if (action === "rated") return `Rated ${d.rating}`;
+  if (action === "rated") return `Rated ${d.rating}${d.provisional ? "P" : ""}`;
+  if (action === "made_final") return `P removed: ${d.rating} is now final`;
   if (action === "rating_undone") return "Rating reopened for review";
   if (action === "status_changed") return `Status changed to ${String(d.to).replace("_", " ")}`;
   return action;

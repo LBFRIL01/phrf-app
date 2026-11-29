@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { TYPE_LABEL, boatTitle, formatDate, formatDateTime } from "@/lib/labels";
+import { TYPE_LABEL, boatTitle, formatDate, formatDateTime, ratingLabel } from "@/lib/labels";
 import type { Application, Boat, Rating } from "@/lib/types";
 import { Notice } from "@/components/Notice";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -43,12 +43,11 @@ export default async function BoatPage({ params, searchParams }: {
           <h2>Rating history</h2>
           <div className="table-wrap">
             <table>
-              <thead><tr><th className="num">Rating</th><th>Config</th><th>Effective</th><th>Expires</th><th>From</th><th>Status</th></tr></thead>
+              <thead><tr><th className="num">Rating</th><th>Effective</th><th>Expires</th><th>From</th><th>Status</th></tr></thead>
               <tbody>
                 {((ratings ?? []) as (Rating & { applications: { number: string } | null })[]).map((r) => (
                   <tr key={r.id} style={r.withdrawn_at ? { opacity: 0.6 } : undefined}>
-                    <td className="num"><strong>{r.rating}</strong></td>
-                    <td>{r.configuration}</td>
+                    <td className="num"><strong>{ratingLabel(r)}</strong>{r.made_final_at && <div className="small muted">P removed {formatDate(r.made_final_at)}</div>}</td>
                     <td>{formatDate(r.effective_on)}</td>
                     <td>{formatDate(r.expires_on)}</td>
                     <td>{r.application_id ? <Link href={`/committee/applications/${r.application_id}`}>{r.applications?.number}</Link> : ""}{r.adjustments && <div className="small muted">{r.adjustments}</div>}</td>

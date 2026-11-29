@@ -65,8 +65,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       <form action={saveSettings} className="card grid">
         <label>Organization name<input name="org_name" defaultValue={st?.org_name} /></label>
         <label>Votes needed (quorum)<input name="quorum" type="number" min={1} defaultValue={st?.quorum} /></label>
-        <label>Review window (days)<input name="review_days" type="number" min={1} defaultValue={st?.review_days} /></label>
-        <label>Ratings valid for (months)<input name="rating_valid_months" type="number" min={1} defaultValue={st?.rating_valid_months} /></label>
+        <label>Review window (days) <span className="hint">at least 14: two weeks&apos; notice to the owner</span><input name="review_days" type="number" min={14} defaultValue={st?.review_days} /></label>
         <div style={{ alignSelf: "end" }}><SubmitButton>Save rules</SubmitButton></div>
       </form>
     </>

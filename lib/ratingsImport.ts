@@ -12,7 +12,7 @@ export interface RatingImportRow {
   make: string;
   model: string;
   rating: string;
-  configuration: string;
+  provisional: boolean;
   effective_on: string;
   notes: string;
 }
@@ -76,15 +76,14 @@ export function mapRatingRows(records: Record<string, string>[]): { rows: Rating
     const provisional = r.provisional || YES.test(pick(rec, ["provisional", "prov"]));
     const date = parseDate(pick(rec, ["times verified", "verified", "date verified", "effective", "effective date", "date rated", "rating date", "date"]));
     if (date === null) problems.push({ row: n, level: "warning", message: "Date not understood; using today." });
-    const notes = [provisional ? "Provisional" : "", pick(rec, ["notes", "note", "comments", "adjustments"])].filter(Boolean).join(". ");
-    const configuration = pick(rec, ["configuration", "config", "rating type"]);
+    const notes = pick(rec, ["notes", "note", "comments", "adjustments"]);
     const { make, model } = splitDesign(design);
     if (!sail_number) problems.push({ row: n, level: "warning", message: `No sail number for ${boat_name}; matched by boat name.` });
-    const k = `${sail_number}|${boat_name}|${configuration}`.toLowerCase();
-    if (seen.has(k)) problems.push({ row: n, level: "warning", message: `Same boat and configuration as row ${seen.get(k)}; the later row wins.` });
+    const k = `${sail_number}|${boat_name}`.toLowerCase();
+    if (seen.has(k)) problems.push({ row: n, level: "warning", message: `Same boat as row ${seen.get(k)}. The handbook allows one rating per boat, so the later row replaces the earlier one.` });
     else seen.set(k, n);
     rows.push({ boat_name, owner_name: pick(rec, ["skipper", "owner", "owner name", "helm"]), sail_number, make, model,
-      rating: r.rating, configuration, effective_on: date ?? "", notes });
+      rating: r.rating, provisional, effective_on: date ?? "", notes });
   });
   return { rows, problems, skipped };
 }

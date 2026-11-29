@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
-import { TYPE_LABEL, boatTitle, formatDate, formatDateTime, hasRole } from "@/lib/labels";
+import { TYPE_LABEL, boatTitle, formatDate, formatDateTime, hasRole, ratingLabel } from "@/lib/labels";
 import { summarizeVotes } from "@/lib/voting";
 import { matchStandard, suggestedRating, type StandardRating } from "@/lib/standard";
 import type { Application, Boat, Owner, Rating, Settings, Vote } from "@/lib/types";
@@ -12,7 +12,7 @@ import { AttachmentList } from "@/components/AttachmentList";
 import { AttachmentUploader } from "@/components/AttachmentUploader";
 import { DetailsView } from "@/components/DetailsView";
 import {
-  addComment, castVote, finalize, removeVote, reopen, setStatus, toggleAttachment, toggleComment, updateApplicationInfo,
+  addComment, castVote, finalize, removeVote, reopen, setProvisional, setStatus, toggleAttachment, toggleComment, updateApplicationInfo,
 } from "../../actions";
 
 export const metadata = { title: "Review application" };
@@ -68,6 +68,16 @@ export default async function ReviewApplication({ params, searchParams }: {
   const submittedBoat = ((app.details?.boat ?? {}) as Record<string, string>);
   const diffs = BOAT_COMPARE.filter(([k]) => submittedBoat[k] && String(submittedBoat[k]) !== String(boat[k] ?? ""));
   const current = boatRatings.filter((r) => !r.withdrawn_at);
+  const currentFinal = current.find((r) => !r.provisional) ?? null;
+  // New boats get a provisional (P) rating (handbook Art. V 10); so does a boat whose rating is still P.
+  const suggestProvisional = current.length === 0 || current.some((r) => r.provisional);
+  const here = `/committee/applications/${app.id}`;
+  const hearBy = new Date(new Date(app.received_at).getTime() + 92 * 24 * 3600 * 1000).toISOString();
+  const noticeHref = app.owners?.email && app.review_deadline ? `mailto:${app.owners.email}?subject=${encodeURIComponent(
+    `South Texas PHRF rating review: ${boatTitle(boat)}`)}&body=${encodeURIComponent(
+    `Hello ${app.owners.full_name},\n\nThe South Texas PHRF Committee is reviewing the rating for ${boatTitle(boat)} (application ${app.number}). ` +
+    `The review closes on ${formatDate(app.review_deadline)}. You are welcome to take part and to send the committee any information before then, ` +
+    `but it is not required for the review to go ahead.\n\nSouth Texas PHRF Committee`)}` : null;
   const name = (p: Person) => p?.full_name || p?.email || "Someone";
 
   return (
@@ -88,7 +98,24 @@ export default async function ReviewApplication({ params, searchParams }: {
               <dt>Design</dt><dd>{[boat.make, boat.model].filter(Boolean).join(" ")}{boat.year ? `, ${boat.year}` : ""}</dd>
               {boat.loa_ft && <><dt>LOA</dt><dd>{boat.loa_ft} ft</dd></>}
               <dt>Current rating</dt>
-              <dd>{current.length ? current.map((r) => `${r.rating} (${r.configuration})`).join(", ") : <span className="muted">None</span>}</dd>
+              <dd>
+                {current.length ? current.map((r) => (
+                  <div key={r.id}>
+                    <strong>{ratingLabel(r)}</strong> <span className="muted small">{r.provisional ? "provisional" : "final"}, since {formatDate(r.effective_on)}</span>
+                    {isChair && (
+                      <form action={setProvisional} style={{ display: "inline", marginLeft: 8 }}>
+                        <input type="hidden" name="rating_id" value={r.id} />
+                        <input type="hidden" name="final" value={r.provisional ? "1" : "0"} />
+                        <input type="hidden" name="return" value={here} />
+                        <SubmitButton className="linkish" confirm={r.provisional ? "Remove the P? The committee agrees the boat is performing within 6 seconds a mile, and from now on its rating can change by at most 6 a year." : "Make this rating provisional (P) again?"}>
+                          {r.provisional ? "Remove P (make final)" : "Mark as P"}
+                        </SubmitButton>
+                      </form>
+                    )}
+                  </div>
+                )) : <span className="muted">None</span>}
+                {current.length > 1 && <p className="notice warn small" style={{ margin: "4px 0 0" }}>This boat has {current.length} current ratings. The handbook allows one rating per boat; issuing a new rating replaces them all.</p>}
+              </dd>
               <dt>Standard rating</dt>
               <dd>
                 {standards.length === 0 ? <span className="muted">No match for this design in the <Link href="/standards">standard list</Link></span> : (
@@ -228,10 +255,19 @@ export default async function ReviewApplication({ params, searchParams }: {
                         <option value="withdrawn">Withdrawn (close without rating)</option>
                       </select>
                     </label>
-                    <label>Votes due <span className="hint">blank = {settings?.review_days ?? 7} days from today</span><input type="date" name="deadline" defaultValue={app.review_deadline ?? ""} /></label>
+                    <label>Votes due <span className="hint">blank = {Math.max(14, settings?.review_days ?? 14)} days from today; the owner gets at least two weeks&apos; notice</span><input type="date" name="deadline" defaultValue={app.review_deadline ?? ""} /></label>
                     <label>Note <span className="hint">the owner sees this when you ask for info</span><input name="note" /></label>
                     <SubmitButton className="button secondary">Update status</SubmitButton>
                   </form>
+                  {(app.status === "in_review" || app.status === "appealed") && (
+                    <p className="small" style={{ marginBottom: 0 }}>
+                      {noticeHref ? <a href={noticeHref}>Email the owner the review notice</a> : <span className="muted">No owner email on file for the review notice.</span>}
+                      <span className="muted"> The handbook asks for at least two weeks&apos; notice by email.</span>
+                    </p>
+                  )}
+                  {(app.type === "appeal" || app.status === "appealed") && (
+                    <p className="notice warn small">Appeal: notify the MORF membership at least 7 days before the hearing, and hear it by {formatDate(hearBy)} (within 3 months of filing).</p>
+                  )}
                   <hr style={{ border: 0, borderTop: "1px solid var(--border)", margin: "16px 0" }} />
                   <form action={finalize} className="stack">
                     <input type="hidden" name="application_id" value={app.id} />
@@ -239,16 +275,18 @@ export default async function ReviewApplication({ params, searchParams }: {
                     {!summary.quorumMet && <p className="notice warn small">Quorum has not been reached yet.</p>}
                     <label>Final rating *<input name="rating" required inputMode="numeric" pattern="-?\d{1,3}" defaultValue={summary.median ?? standardRating ?? ""} /></label>
                     {summary.median === null && standardRating !== null && <p className="small muted" style={{ margin: 0 }}>Filled in from the standard rating for this design, since nobody has voted yet.</p>}
-                    <label>Configuration
-                      <select name="configuration" defaultValue="Spinnaker">
-                        <option>Spinnaker</option><option>Non-spinnaker</option><option>Jib and main</option><option>Cruising</option>
-                      </select>
-                    </label>
+                    <p className="small muted" style={{ margin: 0 }}>One rating per boat, at the largest sails and rig it carries. Ratings normally move in steps of 3.</p>
+                    <label className="checkbox"><input type="checkbox" name="provisional" defaultChecked={suggestProvisional} /> Provisional (P) <span className="hint">&nbsp;for a boat new to the area, for at least four regattas</span></label>
+                    <label className="checkbox"><input type="checkbox" name="odd_ok" /> Not a step of 3 on purpose</label>
+                    {currentFinal && (
+                      <label>Reason for a change of more than 6 <span className="hint">current final rating is {currentFinal.rating}; a final rating can move at most 6 a year unless, for example, the boat was changed</span>
+                        <input name="override_reason" /></label>
+                    )}
                     <label>Adjustments<textarea name="adjustments" defaultValue={mine?.adjustments ?? ""} /></label>
                     <label>Note to owner<input name="notes" /></label>
                     <div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
                       <label>Effective<input type="date" name="effective" /></label>
-                      <label>Expires <span className="hint">blank = {settings?.rating_valid_months ?? 12} months</span><input type="date" name="expires" /></label>
+                      <label>Expires <span className="hint">blank = December 31</span><input type="date" name="expires" /></label>
                     </div>
                     <SubmitButton confirm="Issue and publish this rating?">Issue rating</SubmitButton>
                   </form>
@@ -282,7 +320,7 @@ export default async function ReviewApplication({ params, searchParams }: {
             {sisters.length === 0 ? <p className="muted small">No other rated boats of this model.</p> : (
               <table className="small"><tbody>
                 {sisters.map((s, i) => (
-                  <tr key={i}><td><Link href={`/committee/boats/${s.boats.id}`}>{boatTitle(s.boats)}</Link>{s.boats.year ? ` ${s.boats.year}` : ""}</td><td className="num"><strong>{s.rating}</strong></td><td>{s.configuration}</td></tr>
+                  <tr key={i}><td><Link href={`/committee/boats/${s.boats.id}`}>{boatTitle(s.boats)}</Link>{s.boats.year ? ` ${s.boats.year}` : ""}</td><td className="num"><strong>{s.rating}</strong></td></tr>
                 ))}
               </tbody></table>
             )}
@@ -307,7 +345,9 @@ function describe(action: string, d: Record<string, unknown>): string {
     case "vote_cast": return d.recused ? "recused" : "voted";
     case "vote_changed": return "changed their vote";
     case "vote_removed": return "removed their vote";
-    case "rated": return `issued rating ${d.rating} (${d.configuration})`;
+    case "rated": return `issued rating ${d.rating}${d.provisional ? "P" : ""}${d.override ? ` (change over 6: ${d.override})` : ""}`;
+    case "made_final": return `removed the P from ${d.rating}`;
+    case "made_provisional": return `marked ${d.rating} provisional again`;
     case "rating_undone": return `undid the rating${d.reason ? ` (“${d.reason}”)` : ""}`;
     default: return action.replace("_", " ");
   }
