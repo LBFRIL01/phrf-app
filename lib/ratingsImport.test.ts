@@ -26,8 +26,8 @@ test("maps the pursuit sheet", () => {
   assert.equal(skipped, 2);
   assert.equal(rows.length, 2);
   assert.deepEqual(rows[0], { boat_name: "Caper", owner_name: "Buck Rawlston", sail_number: "1536", make: "Hinckley", model: "Pilot 35",
-    rating: "195", configuration: "", effective_on: "2025-05-13", notes: "Provisional" });
-  assert.equal(rows[1].notes, "Provisional");
+    rating: "195", provisional: true, effective_on: "2025-05-13", notes: "" });
+  assert.equal(rows[1].provisional, true);
   assert.equal(problems.filter((p) => p.level === "error").length, 1);
 });
 

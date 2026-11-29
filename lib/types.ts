@@ -77,6 +77,8 @@ export interface Rating {
   application_id: string | null;
   rating: number;
   configuration: string;
+  provisional: boolean;
+  made_final_at?: string | null;
   adjustments: string | null;
   effective_on: string;
   expires_on: string | null;

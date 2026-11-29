@@ -104,7 +104,13 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   await owner.setInputFiles('[name="file:photo"]', SP + '/boat-photo.png');
   await owner.setInputFiles('[name="file:sail_measurements"]', SP + '/sails.pdf');
   await owner.fill('[name="attestation.name"]', 'Olive Owner');
-  await owner.check('fieldset:has-text("Fee and signature") input[type=checkbox]');
+  await owner.selectOption('[name="boat.hull_type"]', 'Multihull (catamaran or trimaran)');
+  await owner.waitForSelector('text=please apply to TOMA instead');
+  assert(await owner.locator('button:has-text("Multihulls are rated by TOMA")').isDisabled(), 'multihull blocked');
+  await owner.selectOption('[name="boat.hull_type"]', 'Monohull');
+  await owner.selectOption('[name="rig.keel"]', 'Fin');
+  await owner.fill('[name="sails.largest_headsail_lp"]', '110');
+  await owner.check('[name="attestation.agreed"]');
   await owner.screenshot({ path: SP + '/shot-apply.png', fullPage: false });
   await owner.click('button:has-text("Submit application")');
   await owner.waitForURL(/\/my\/[0-9a-f-]{36}/, { timeout: 15000 }).catch(async (e) => { console.log('NOTICE:', await notice(owner)); throw e; });
@@ -160,16 +166,18 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
 
   // 6. Issue rating
   await brooke.screenshot({ path: SP + '/shot-review.png', fullPage: true });
+  assert(await brooke.locator('[name=provisional]').isChecked(), 'new boat defaults to provisional');
   await brooke.click('button:has-text("Issue rating")');
-  await brooke.waitForSelector('text=Rating 87 issued');
+  await brooke.waitForSelector('text=Rating 87P issued');
   await brooke.goto(BASE + '/');
   assert((await brooke.locator('tbody tr', { hasText: 'USA 1234' }).innerText()).includes('87'), 'public list');
   const anon = await (await browser.newContext()).newPage();
   await anon.goto(BASE + '/?q=windward');
   assert((await anon.locator('tbody tr').first().innerText()).includes('87'), 'anon sees rating');
   const csv = await (await fetch(BASE + '/ratings.csv')).text();
-  assert(csv.includes('USA 1234,Windward,J/Boats,J/105,1995,87,Spinnaker'), 'csv: ' + csv);
-  ok('Chair issues 87; it appears on the public list, search, and CSV download');
+  assert(csv.includes('USA 1234,Windward,J/Boats,J/105,1995,87,P,'), 'csv: ' + csv);
+  assert((await anon.locator('tbody tr').first().innerText()).includes('87P'), 'P shown publicly');
+  ok('Chair issues 87P (provisional by default for a new boat); it appears on the public list, search, and CSV download');
 
   // 7. Undo
   await brooke.goto(`${BASE}/committee/applications/${appId}`);
@@ -178,8 +186,12 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   await brooke.waitForSelector('text=Rating undone');
   assert(sql("select count(*) from ratings where withdrawn_at is null") === '0', 'undo removes rating');
   await brooke.click('button:has-text("Issue rating")');
-  await brooke.waitForSelector('text=Rating 87 issued');
-  ok('Undo rating works, then re-issued');
+  await brooke.waitForSelector('text=Rating 87P issued');
+  await brooke.click('button:has-text("Remove P (make final)")');
+  await brooke.waitForSelector('text=P removed');
+  assert(sql("select provisional from ratings where withdrawn_at is null") === 'f', 'P removed');
+  assert(sql("select expires_on from ratings where withdrawn_at is null") === `${new Date().getFullYear()}-12-31`, 'valid to Dec 31');
+  ok('Undo rating works, then re-issued; P removed; certificate valid through December 31');
 
   // 8. Boat record edit with history
   await brooke.goto(BASE + '/committee/boats');
@@ -252,9 +264,9 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   await brooke.waitForSelector('text=Imported pursuit.csv');
   assert(await brooke.locator('td', { hasText: '1 added, 1 already up to date, 1 new boats' }).count() === 1, 'import summary');
   assert(sql("select count(*) from boats where sail_number='USA 1234'") === '1', 'Windward matched, not duplicated');
-  assert(sql("select r.adjustments from ratings r join boats b on b.id=r.boat_id where b.name='Sandy'") === 'Provisional', 'provisional noted');
+  assert(sql("select r.provisional from ratings r join boats b on b.id=r.boat_id where b.name='Sandy'") === 't', 'provisional flag');
   await anon.goto(BASE + '/?q=sandy');
-  assert(await anon.locator('tr', { hasText: 'Sandy' }).locator('text=248').count() === 1, 'imported rating on public list');
+  assert(await anon.locator('tr', { hasText: 'Sandy' }).locator('text=248P').count() === 1, 'imported rating on public list with P');
   await brooke.goto(BASE + '/admin/import');
   await brooke.locator('tr', { hasText: 'pursuit.csv' }).locator('button:has-text("Undo import")').click();
   await brooke.waitForSelector('text=Import undone');

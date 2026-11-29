@@ -10,7 +10,7 @@ import { IMPORT_KIND_LABEL as KIND_LABEL, STATUS_LABEL, TYPE_LABEL, type ImportK
 
 const KIND_HELP: Record<ImportKind, string> = {
   applications: "One row per application, such as the 2025+ inventory. Boats are matched by sail number (or boat name when there is none) and owners by email, so nothing is duplicated. Rated rows also publish the rating.",
-  ratings: "One row per boat with its current rating, such as the pursuit start sheet (Boat Name, Skipper, Boat Make, Sail No., PHRF Rating, Times Verified). Each boat is matched to the one already in the app by sail number, or by name when it has none, and the sail number is filled in. A rating the boat already has is left alone; a new one replaces the old (kept in history). A trailing p marks it provisional. Class lines such as “Any ODR J22” are skipped.",
+  ratings: "One row per boat with its current rating, such as the pursuit start sheet (Boat Name, Skipper, Boat Make, Sail No., PHRF Rating, Times Verified). Each boat is matched to the one already in the app by sail number, or by name when it has none, and the sail number is filled in. A rating the boat already has is left alone; a new one replaces the old (kept in history), since the handbook allows one rating per boat. A trailing p marks it provisional (P). Class lines such as “Any ODR J22” are skipped.",
   standard_ratings: "The base handicaps for common designs (columns Design, PHRF, Notes). Lines already in the list are skipped, so loading the same file twice does no harm.",
 };
 
@@ -105,12 +105,12 @@ export function ImportForm() {
                 </tbody>
               </>}
               {parsed.kind === "ratings" && <>
-                <thead><tr><th>#</th><th>Sail</th><th>Boat</th><th>Design</th><th>Skipper</th><th className="num">Rating</th><th>Configuration</th><th>Verified</th><th>Notes</th></tr></thead>
+                <thead><tr><th>#</th><th>Sail</th><th>Boat</th><th>Design</th><th>Skipper</th><th className="num">Rating</th><th>Verified</th><th>Notes</th></tr></thead>
                 <tbody>
                   {parsed.rows.map((r, i) => (
                     <tr key={i}>
                       <td>{i + 1}</td><td>{r.sail_number || <span className="muted">none</span>}</td><td>{r.boat_name}</td><td>{[r.make, r.model].filter(Boolean).join(" ")}</td>
-                      <td>{r.owner_name}</td><td className="num"><strong>{r.rating}</strong></td><td>{r.configuration || "Spinnaker"}</td><td>{r.effective_on}</td><td>{r.notes}</td>
+                      <td>{r.owner_name}</td><td className="num"><strong>{r.rating}{r.provisional ? "P" : ""}</strong></td><td>{r.effective_on}</td><td>{r.notes}</td>
                     </tr>
                   ))}
                 </tbody>

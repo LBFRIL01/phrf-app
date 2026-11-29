@@ -14,8 +14,9 @@ export async function setRole(f: FormData) {
 export async function saveSettings(f: FormData) {
   const { supabase } = await requireRole("admin", "/admin");
   const n = (k: string) => Number.parseInt(s(f, k), 10);
-  const patch = { org_name: s(f, "org_name") || "South Texas PHRF", quorum: n("quorum"), review_days: n("review_days"), rating_valid_months: n("rating_valid_months") };
-  if ([patch.quorum, patch.review_days, patch.rating_valid_months].some((v) => !(v > 0))) back("/admin", "error", "Numbers must be 1 or more.");
+  const patch = { org_name: s(f, "org_name") || "South Texas PHRF", quorum: n("quorum"), review_days: n("review_days") };
+  if (!(patch.quorum > 0)) back("/admin", "error", "The quorum must be 1 or more.");
+  if (!(patch.review_days >= 14)) back("/admin", "error", "The review window must be at least 14 days, so the owner gets two weeks' notice (handbook Art. IV 7).");
   const { error } = await supabase.from("settings").update(patch).eq("id", 1);
   if (error) back("/admin", "error", error.message);
   back("/admin", "ok", "Settings saved.");

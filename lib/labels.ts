@@ -95,3 +95,8 @@ export function isoToCentralInput(iso: string | null | undefined): string {
   const w = wallParts(new Date(iso));
   return `${w.year}-${w.month}-${w.day}T${w.hour}:${w.minute}`;
 }
+
+/** A rating as the handbook writes it: 195, or 195P while provisional. */
+export function ratingLabel(r: { rating: number; provisional?: boolean | null }): string {
+  return `${r.rating}${r.provisional ? "P" : ""}`;
+}

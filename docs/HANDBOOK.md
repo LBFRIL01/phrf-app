@@ -64,6 +64,30 @@ boat name. The template linked on the import page shows
 every column the app understands. Attachments stay in Google Drive: put the
 folder link in the "Drive folder" column and it appears on the application.
 
+## How the app follows the PHRF Fleet Handbook
+
+The app follows the South Texas PHRF Fleet Handbook (Vol. 7, 2023):
+
+- **One rating per boat**, at the largest sails and rig it carries. Issuing a
+  rating replaces whatever the boat had before (kept in its history).
+- **Provisional (P).** A new boat's rating is issued as provisional by default
+  and shows as, for example, **195P**. When the committee agrees the boat is
+  performing within 6, the chair presses **Remove P (make final)** on the
+  application.
+- **Final ratings move at most 6 a year.** Issuing a change of more than 6 from
+  a final rating asks the chair for the reason (for example a reported change
+  to the boat). The reason is saved with the decision.
+- **Steps of 3.** A rating that isn't a step of 3 needs a tick to confirm.
+- **Valid through December 31** of the year issued.
+- **Two weeks' notice.** A review stays open at least 14 days. The review page
+  has an **Email the owner the review notice** link, and the owner's page shows
+  when the review closes.
+- **Appeals** show the date they must be heard by (3 months from filing) and a
+  reminder to notify MORF members 7 days before the hearing.
+- **Multihulls** can't apply: the form sends them to TOMA.
+- **The application form** asks what the handbook's Enclosure A asks and
+  includes its agreement paragraph.
+
 ## Ratings already assigned
 
 Ratings that were issued before the app (for example the pursuit start sheet)
@@ -72,7 +96,7 @@ Each boat is matched to the one already in the app by sail number, or by boat
 name when there is no sail number (the sail number is then filled in). A
 rating the boat already has is left alone; a different one replaces it and the
 old one stays in the boat's history. A rating ending in **p** is recorded as
-provisional. Lines for a whole class ("Any ODR J22") are skipped. Undo works
+provisional (P). Lines for a whole class ("Any ODR J22") are skipped. Undo works
 as for applications and brings back any rating that was replaced.
 
 ## Standard ratings

@@ -99,3 +99,4 @@ dl.facts dd { margin: 0; }
 @media (max-width: 600px) { .hide-sm { display: none; } .show-sm { display: block; } }
 .plain { list-style: none; padding: 0; margin: 0; }
 label.checkbox { font-weight: 400; display: flex; align-items: flex-start; gap: 2px; }
+.agreement { max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; background: var(--surface-2); }
