@@ -1,7 +1,7 @@
 // Service worker: lets the app install to a phone and show something useful
 // with no signal. Pages always come from the network when possible, so people
 // never see stale ratings; the last copy is shown only when offline.
-const CACHE = "phrf-v2";
+const CACHE = "phrf-v3";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -32,10 +32,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Pages: network first. Only the public rating list and the pursuit start
-  // times are kept for offline use (handy on the water with no signal).
+  // Pages: network first. Only the Boats & ratings list (with the pursuit start
+  // times) is kept for offline use (handy on the water with no signal).
   if (req.mode === "navigate") {
-    const keep = url.pathname === "/" || url.pathname === "/start-times";
+    const keep = url.pathname === "/";
     event.respondWith(
       fetch(req).then((res) => {
         if (keep && res.ok) {

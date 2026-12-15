@@ -101,7 +101,7 @@ as for applications and brings back any rating that was replaced.
 
 ## Standard ratings
 
-**Standard ratings** (in the menu once signed in) is the base handicap list for
+**Standard ratings** (a tab under **Committee**) is the base handicap list for
 common designs. On each application the committee sees the base rating for
 that design; when the design matches exactly and nobody has voted yet, the
 chair's rating box is filled in with it as a starting point.
@@ -117,8 +117,14 @@ Racing lives under **Races** (public) and **Race office** (race officers and
 admins). An admin gives someone the **Race officer** role on the Admin page;
 race officers are not part of the rating committee.
 
-**Pursuit start times.** The **Start times** page shows every rated boat's
-start time for each course, worked out from its rating: a boat with the
+**Boats & ratings and pursuit start times.** The home page, **Boats &
+ratings**, is the one list of every rated boat: rating, P flag, expiry and
+start time for the chosen course (or all courses side by side). It is sorted
+earliest start first (the same as highest rating first, on every course);
+click a column heading to sort by boat, sail, design or rating. Racers can
+star their own boat to keep it highlighted on their device. Committee members
+see extra columns (owners), boats with no rating yet, and a link to each boat
+record. Start times are worked out from each rating: a boat with the
 course's reference rating (225) starts at the reference time, and each second
 per mile slower starts *distance* seconds earlier. Racers can search for
 their boat and change the reference time. The page keeps working offline once

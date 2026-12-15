@@ -53,7 +53,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       <h1>Course library</h1>
       <p>
         Write each course as its marks in order and the app works out the distance from the charted positions below.
-        Distances are used for time-on-distance scoring and for <Link href="/start-times">pursuit start times</Link>: a boat
+        Distances are used for time-on-distance scoring and for <Link href="/">pursuit start times</Link>: a boat
         with the reference rating starts at the reference time; slower boats start earlier by the distance in seconds for
         each second per mile, faster boats later.
       </p>

@@ -8,7 +8,7 @@ import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 
 export const metadata: Metadata = {
   title: { default: "South Texas PHRF", template: "%s · South Texas PHRF" },
-  description: "PHRF ratings, pursuit start times, regattas and results for South Texas PHRF and Bay Yacht Club.",
+  description: "South Texas PHRF ratings and pursuit start times.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icons/icon.svg", apple: "/icons/icon-192.png" },
   appleWebApp: { capable: true, title: "PHRF", statusBarStyle: "default" },
@@ -26,16 +26,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="inner">
             <Link href="/" className="logo">South Texas PHRF</Link>
             <nav aria-label="Main">
-              <Link href="/">Ratings</Link>
-              <Link href="/start-times">Start times</Link>
+              <Link href="/">Boats &amp; ratings</Link>
               <Link href="/races">Races</Link>
               <Link href="/apply">Apply</Link>
-              {profile && <Link href="/standards">Standard ratings</Link>}
               {profile && <Link href="/my">My applications</Link>}
               {hasRole(role, "committee") && <Link href="/committee">Committee</Link>}
-              {hasRole(role, "committee") && <Link href="/committee/boats">Boats</Link>}
               {canRunRaces(role) && <Link href="/race-office">Race office</Link>}
-              {hasRole(role, "admin") && <Link href="/admin">Admin</Link>}
               {profile ? (
                 <form action="/auth/signout" method="post">
                   <button className="linkish" type="submit">Sign out</button>

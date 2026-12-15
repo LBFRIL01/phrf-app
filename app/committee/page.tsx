@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CommitteeNav } from "@/components/CommitteeNav";
 import { requireRole } from "@/lib/auth";
 import { STATUS_LABEL, TYPE_LABEL, formatDate } from "@/lib/labels";
 import type { AppStatus, Application, Boat, Owner, Settings } from "@/lib/types";
@@ -43,6 +44,7 @@ export default async function CommitteeHome({ searchParams }: { searchParams: Pr
   return (
     <>
       <Notice ok={sp.ok} error={sp.error} />
+      <CommitteeNav role={profile.role} current="/committee" />
       <h1>Rating applications</h1>
       <nav className="tabs" aria-label="Filter">
         {TABS.map((t) => <Link key={t.key} href={`/committee?tab=${t.key}`} className={t === tab ? "active" : ""}>{t.label}</Link>)}
