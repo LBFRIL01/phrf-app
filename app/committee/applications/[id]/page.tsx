@@ -14,6 +14,7 @@ import { DetailsView } from "@/components/DetailsView";
 import {
   addComment, castVote, finalize, removeVote, reopen, setProvisional, setStatus, toggleAttachment, toggleComment, updateApplicationInfo,
 } from "../../actions";
+import { addItem } from "../../meetings/actions";
 
 export const metadata = { title: "Review application" };
 
@@ -37,14 +38,19 @@ export default async function ReviewApplication({ params, searchParams }: {
   const app = data as Application & { boats: Boat; owners: Owner | null };
   const boat = app.boats;
 
-  const [votesRes, commentsRes, settingsRes, ratingsRes, activityRes, standardRes] = await Promise.all([
+  const [votesRes, commentsRes, settingsRes, ratingsRes, activityRes, standardRes, agendaRes, meetingsRes] = await Promise.all([
     supabase.from("votes").select("*, profiles(full_name, email)").eq("application_id", id).order("created_at"),
     supabase.from("comments").select("*, profiles(full_name, email)").eq("application_id", id).order("created_at"),
     supabase.from("settings").select("*").eq("id", 1).single(),
     supabase.from("ratings").select("*").eq("boat_id", boat.id).order("created_at", { ascending: false }),
     supabase.from("activity").select("*, profiles(full_name, email)").eq("application_id", id).order("at", { ascending: false }),
     supabase.from("standard_ratings").select("id, design, rating, notes").is("hidden_at", null).limit(5000),
+    supabase.from("meeting_items").select("id, meetings(id, title, meets_at, status)").eq("application_id", id).is("removed_at", null),
+    supabase.from("meetings").select("id, title, meets_at").in("status", ["planned", "open"]).order("meets_at").limit(20),
   ]);
+  const agendaItems = (agendaRes.data ?? []) as unknown as { id: string; meetings: { id: string; title: string; meets_at: string; status: string } }[];
+  const openMeetings = ((meetingsRes.data ?? []) as { id: string; title: string; meets_at: string }[])
+    .filter((m) => !agendaItems.some((i) => i.meetings.id === m.id));
   const votes = (votesRes.data ?? []) as (Vote & { profiles: Person })[];
   const comments = (commentsRes.data ?? []) as { id: string; author_id: string; body: string; created_at: string; hidden_at: string | null; profiles: Person }[];
   const settings = settingsRes.data as Settings;
@@ -185,10 +191,11 @@ export default async function ReviewApplication({ params, searchParams }: {
 
         <div>
           <div className="card">
-            <h2 style={{ marginTop: 0 }}>Votes</h2>
+            <h2 style={{ marginTop: 0 }}>Recommendations</h2>
+            <p className="small muted" style={{ marginTop: 0 }}>Each member posts the rating they recommend before the meeting. The committee decides by motion at the meeting.</p>
             <p>
               {summary.cast} of {summary.quorum} needed{summary.recused ? `, ${summary.recused} recused` : ""}.{" "}
-              {summary.quorumMet ? <strong>Quorum reached.</strong> : <span className="muted">Waiting for quorum.</span>}
+              {summary.quorumMet ? <strong>Enough to take to a meeting.</strong> : <span className="muted">Waiting for more members.</span>}
             </p>
             {summary.median !== null && (
               <p>Median <span className="big-number">{summary.median}</span>
@@ -208,24 +215,24 @@ export default async function ReviewApplication({ params, searchParams }: {
             {voting ? (
               <form action={castVote} className="stack" style={{ marginTop: 12 }}>
                 <input type="hidden" name="application_id" value={app.id} />
-                <h3>{mine ? "Change your vote" : "Your vote"}</h3>
-                <label>Proposed rating <span className="hint">seconds per mile</span>
+                <h3>{mine ? "Change your recommendation" : "Your recommendation"}</h3>
+                <label>Recommended rating <span className="hint">seconds per mile</span>
                   <input name="proposed_rating" inputMode="numeric" pattern="-?\d{1,3}" defaultValue={mine?.proposed_rating ?? ""} placeholder={standardRating !== null ? `Standard ${standardRating}` : undefined} /></label>
                 <label>Adjustments and reasons <span className="hint">e.g. base 90, -3 asym, +3 fixed prop</span>
                   <textarea name="adjustments" defaultValue={mine?.adjustments ?? ""} /></label>
                 <label>Comment<input name="comment" defaultValue={mine?.comment ?? ""} /></label>
                 <label style={{ fontWeight: 400 }}><input type="checkbox" name="recused" defaultChecked={mine?.recused} /> I have a conflict of interest and recuse myself</label>
                 <div className="row">
-                  <SubmitButton>{mine ? "Update vote" : "Cast vote"}</SubmitButton>
+                  <SubmitButton>{mine ? "Update recommendation" : "Save recommendation"}</SubmitButton>
                 </div>
               </form>
             ) : (
-              <p className="small muted">Voting opens when the chair starts the review.</p>
+              <p className="small muted">Recommendations open when the chair starts the review.</p>
             )}
             {voting && mine && (
               <form action={removeVote} style={{ marginTop: 8 }}>
                 <input type="hidden" name="application_id" value={app.id} />
-                <SubmitButton className="linkish small" confirm="Remove your vote?">Remove my vote</SubmitButton>
+                <SubmitButton className="linkish small" confirm="Remove your recommendation?">Remove my recommendation</SubmitButton>
               </form>
             )}
           </div>
@@ -239,7 +246,7 @@ export default async function ReviewApplication({ params, searchParams }: {
                   <form action={reopen} className="stack">
                     <input type="hidden" name="application_id" value={app.id} />
                     <label>Reason<input name="reason" placeholder="e.g. wrong number entered, appeal" /></label>
-                    <SubmitButton className="button secondary" confirm="Undo this rating? The previous rating (if any) comes back and voting reopens.">Undo rating</SubmitButton>
+                    <SubmitButton className="button secondary" confirm="Undo this rating? The previous rating (if any) comes back and the review reopens.">Undo rating</SubmitButton>
                   </form>
                 </>
               ) : (
@@ -248,14 +255,14 @@ export default async function ReviewApplication({ params, searchParams }: {
                     <input type="hidden" name="application_id" value={app.id} />
                     <label>Move to
                       <select name="status" defaultValue={app.status === "received" ? "in_review" : app.status}>
-                        <option value="in_review">In review (open voting)</option>
+                        <option value="in_review">In review (members recommend)</option>
                         <option value="needs_info">Needs info from owner</option>
-                        <option value="appealed">Appealed (open voting)</option>
+                        <option value="appealed">Appealed (members recommend)</option>
                         <option value="received">Received</option>
                         <option value="withdrawn">Withdrawn (close without rating)</option>
                       </select>
                     </label>
-                    <label>Votes due <span className="hint">blank = {Math.max(14, settings?.review_days ?? 14)} days from today; the owner gets at least two weeks&apos; notice</span><input type="date" name="deadline" defaultValue={app.review_deadline ?? ""} /></label>
+                    <label>Recommendations due <span className="hint">blank = {Math.max(14, settings?.review_days ?? 14)} days from today; the owner gets at least two weeks&apos; notice</span><input type="date" name="deadline" defaultValue={app.review_deadline ?? ""} /></label>
                     <label>Note <span className="hint">the owner sees this when you ask for info</span><input name="note" /></label>
                     <SubmitButton className="button secondary">Update status</SubmitButton>
                   </form>
@@ -269,10 +276,31 @@ export default async function ReviewApplication({ params, searchParams }: {
                     <p className="notice warn small">Appeal: notify the MORF membership at least 7 days before the hearing, and hear it by {formatDate(hearBy)} (within 3 months of filing).</p>
                   )}
                   <hr style={{ border: 0, borderTop: "1px solid var(--border)", margin: "16px 0" }} />
+                  <h3>Meeting agenda</h3>
+                  {agendaItems.length > 0 && (
+                    <p className="small" style={{ marginTop: 0 }}>On the agenda of {agendaItems.map((i, n) => (
+                      <span key={i.id}>{n ? ", " : ""}<Link href={`/committee/meetings/${i.meetings.id}`}>{i.meetings.title}</Link> ({formatDate(i.meetings.meets_at)})</span>
+                    ))}.</p>
+                  )}
+                  {openMeetings.length > 0 ? (
+                    <form action={addItem} className="stack">
+                      <input type="hidden" name="application_id" value={app.id} />
+                      <input type="hidden" name="from" value={here} />
+                      <label>Meeting
+                        <select name="meeting_id" required>{openMeetings.map((m) => <option key={m.id} value={m.id}>{m.title}, {formatDate(m.meets_at)}</option>)}</select>
+                      </label>
+                      <div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                        <label>Proposed rating <span className="hint">blank = median</span><input name="proposed_rating" inputMode="numeric" pattern="-?\d{1,3}" placeholder={summary.median !== null ? String(summary.median) : undefined} /></label>
+                        <label>Provisional (P)<select name="provisional" defaultValue={suggestProvisional ? "yes" : "no"}><option value="yes">Yes</option><option value="no">No</option></select></label>
+                      </div>
+                      <SubmitButton className="button secondary">Add to agenda</SubmitButton>
+                    </form>
+                  ) : <p className="small muted" style={{ marginTop: 0 }}>No meeting scheduled. <Link href="/committee/meetings">Schedule one</Link>.</p>}
+                  <hr style={{ border: 0, borderTop: "1px solid var(--border)", margin: "16px 0" }} />
                   <form action={finalize} className="stack">
                     <input type="hidden" name="application_id" value={app.id} />
-                    <h3>Issue rating</h3>
-                    {!summary.quorumMet && <p className="notice warn small">Quorum has not been reached yet.</p>}
+                    <h3>Issue rating now</h3>
+                    <p className="small muted" style={{ margin: 0 }}>Ratings are normally decided by a motion at a meeting (add the application to an agenda above). Use this for a provisional (P) rating the chair grants a new boat (handbook Art. IV 2a), or to record a decision made outside the app.</p>
                     <label>Final rating *<input name="rating" required inputMode="numeric" pattern="-?\d{1,3}" defaultValue={summary.median ?? standardRating ?? ""} /></label>
                     {summary.median === null && standardRating !== null && <p className="small muted" style={{ margin: 0 }}>Filled in from the standard rating for this design, since nobody has voted yet.</p>}
                     <p className="small muted" style={{ margin: 0 }}>One rating per boat, at the largest sails and rig it carries. Ratings normally move in steps of 3.</p>

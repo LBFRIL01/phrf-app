@@ -90,6 +90,7 @@ export interface Rating {
 export interface Settings {
   org_name: string;
   quorum: number;
+  max_remote?: number;
   review_days: number;
   rating_valid_months: number;
 }

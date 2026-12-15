@@ -6,6 +6,8 @@ import type { Role } from "@/lib/types";
 // item ("Committee") and everything it needs inside it.
 const TABS: { href: string; label: string; min: Role }[] = [
   { href: "/committee", label: "Applications", min: "committee" },
+  { href: "/committee/meetings", label: "Meetings", min: "committee" },
+  { href: "/announcements", label: "Announcements & documents", min: "committee" },
   { href: "/", label: "Boats & ratings", min: "committee" },
   { href: "/standards", label: "Standard ratings", min: "committee" },
   { href: "/admin", label: "Admin", min: "admin" },

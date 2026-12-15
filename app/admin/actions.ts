@@ -14,7 +14,8 @@ export async function setRole(f: FormData) {
 export async function saveSettings(f: FormData) {
   const { supabase } = await requireRole("admin", "/admin");
   const n = (k: string) => Number.parseInt(s(f, k), 10);
-  const patch = { org_name: s(f, "org_name") || "South Texas PHRF", quorum: n("quorum"), review_days: n("review_days") };
+  const patch = { org_name: s(f, "org_name") || "South Texas PHRF", quorum: n("quorum"), review_days: n("review_days"), max_remote: n("max_remote") };
+  if (!(patch.max_remote >= 0)) back("/admin", "error", "Enter how many members may attend a meeting remotely (2 under the 2023 handbook).");
   if (!(patch.quorum > 0)) back("/admin", "error", "The quorum must be 1 or more.");
   if (!(patch.review_days >= 14)) back("/admin", "error", "The review window must be at least 14 days, so the owner gets two weeks' notice (handbook Art. IV 7).");
   const { error } = await supabase.from("settings").update(patch).eq("id", 1);

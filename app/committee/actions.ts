@@ -10,14 +10,14 @@ export async function castVote(f: FormData) {
   const { supabase, profile } = await requireRole("committee", appPath(id));
   const recused = f.get("recused") === "on";
   const rating = intOrNull(s(f, "proposed_rating"));
-  if (!recused && (rating === null || Number.isNaN(rating))) back(appPath(id), "error", "Enter a proposed rating, or tick recuse.");
+  if (!recused && (rating === null || Number.isNaN(rating))) back(appPath(id), "error", "Enter a recommended rating, or tick recuse.");
   const { error } = await supabase.from("votes").upsert(
     { application_id: id, member_id: profile.id, proposed_rating: recused ? null : rating,
       adjustments: s(f, "adjustments") || null, comment: s(f, "comment") || null, recused },
     { onConflict: "application_id,member_id" },
   );
   if (error) back(appPath(id), "error", error.message);
-  back(appPath(id), "ok", recused ? "You are recused from this application." : "Your vote is saved. You can change it until voting closes.");
+  back(appPath(id), "ok", recused ? "You are recused from this application." : "Your recommendation is saved. You can change it until the review closes.");
 }
 
 export async function removeVote(f: FormData) {
@@ -25,7 +25,7 @@ export async function removeVote(f: FormData) {
   const { supabase, profile } = await requireRole("committee", appPath(id));
   const { error } = await supabase.from("votes").delete().eq("application_id", id).eq("member_id", profile.id);
   if (error) back(appPath(id), "error", error.message);
-  back(appPath(id), "ok", "Your vote was removed.");
+  back(appPath(id), "ok", "Your recommendation was removed.");
 }
 
 export async function addComment(f: FormData) {

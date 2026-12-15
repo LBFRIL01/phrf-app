@@ -127,8 +127,8 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
 
   // 3. Committee: list, open, can't vote before review
   await alex.goto(BASE + '/committee');
-  await alex.click('a:has-text("A-2026-0001")'); await alex.waitForURL(/applications/); await alex.waitForSelector('h2:has-text("Votes")');
-  assert(await alex.locator('text=Voting opens when the chair starts the review').count() === 1, 'not open');
+  await alex.click('a:has-text("A-2026-0001")'); await alex.waitForURL(/applications/); await alex.waitForSelector('h2:has-text("Recommendations")');
+  assert(await alex.locator('text=Recommendations open when the chair starts the review').count() === 1, 'not open');
   assert(await alex.locator('.file img').count() === 1, 'committee sees photo');
   ok('Committee member sees the application, photo and details');
 
@@ -144,19 +144,19 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
     await page.goto(`${BASE}/committee/applications/${appId}`);
     await page.fill('[name=proposed_rating]', rating);
     await page.fill('[name=adjustments]', adj);
-    await page.click('button:has-text("Cast vote")');
-    await page.waitForSelector('text=Your vote is saved');
+    await page.click('button:has-text("Save recommendation")');
+    await page.waitForSelector('text=Your recommendation is saved');
   }
   await alex.fill('[name=body]', 'Sister ship in Galveston rates 87, I can live with 87.');
   await alex.click('button:has-text("Post comment")');
   await alex.waitForSelector('text=Comment posted', {timeout: 8000}).catch(async (e) => { console.log('URL', alex.url(), 'NOTICE', await notice(alex)); await alex.screenshot({path: SP + '/fail.png', fullPage: true}); throw e; });
   // alex changes vote
   await alex.fill('[name=proposed_rating]', '87');
-  await alex.click('button:has-text("Update vote")');
-  await alex.waitForSelector('text=Your vote is saved');
+  await alex.click('button:has-text("Update recommendation")');
+  await alex.waitForSelector('text=Your recommendation is saved');
   await brooke.goto(`${BASE}/committee/applications/${appId}`);
-  const votesText = await brooke.locator('.card', { hasText: 'Votes' }).first().innerText();
-  assert(/Quorum reached/.test(votesText) && /Median\s*87/.test(votesText), 'quorum + median: ' + votesText);
+  const votesText = await brooke.locator('.card', { hasText: 'Recommendations' }).first().innerText();
+  assert(/Enough to take to a meeting/.test(votesText) && /Median\s*87/.test(votesText), 'quorum + median: ' + votesText);
   ok('Three members vote, discuss, one changes vote; quorum reached, median 87');
 
   // owner cannot see votes
@@ -194,8 +194,8 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   ok('Undo rating works, then re-issued; P removed; certificate valid through December 31');
 
   // 8. Boat record edit with history
-  await brooke.goto(BASE + '/committee/boats');
-  await brooke.click('text=USA 1234');
+  await brooke.goto(BASE + '/committee/boats'); // forwards to the combined Boats & ratings list
+  await brooke.click('a:has-text("Windward")');
   await brooke.fill('[name=loa_ft]', '34.5');
   await brooke.click('button:has-text("Save boat record")');
   await brooke.waitForSelector('text=Boat record saved');
