@@ -45,7 +45,7 @@ export default async function RacesPage({ searchParams }: { searchParams: Promis
       <h1>Races</h1>
       <p>
         Regattas and race nights run by the club. Each one has its notices, entry list, and results once posted.{" "}
-        <Link href="/start-times">Pursuit start times</Link> for every rated boat are always available.
+        <Link href="/">Pursuit start times</Link> for every rated boat are always available.
       </p>
       {canRunRaces(profile?.role) && <p><Link className="button secondary" href="/race-office">Race office</Link></p>}
 

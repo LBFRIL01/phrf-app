@@ -26,7 +26,7 @@ export default async function RaceOffice({ searchParams }: { searchParams: Promi
       <h1>Race office</h1>
       <p>
         Set up regattas and race nights, take entries, record finishes and post results. Ratings come straight from the PHRF
-        records. <Link href="/race-office/courses">Course library</Link> · <Link href="/start-times">Pursuit start times</Link>
+        records. <Link href="/race-office/courses">Course library</Link> · <Link href="/">Pursuit start times</Link>
       </p>
 
       <h2>Events</h2>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CommitteeNav } from "@/components/CommitteeNav";
 import { requireRole } from "@/lib/auth";
 import { ROLE_LABEL, formatDate } from "@/lib/labels";
 import type { Profile, Role, Settings } from "@/lib/types";
@@ -22,6 +23,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
   return (
     <>
       <Notice ok={sp.ok} error={sp.error} />
+      <CommitteeNav role={me.role} current="/admin" />
       <h1>Admin</h1>
       <p><Link className="button secondary" href="/admin/import">Import from a spreadsheet</Link></p>
 

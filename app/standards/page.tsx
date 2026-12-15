@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CommitteeNav } from "@/components/CommitteeNav";
 import { requireRole } from "@/lib/auth";
 import { hasRole } from "@/lib/labels";
 import { designTokens, type StandardRating } from "@/lib/standard";
@@ -27,6 +28,7 @@ export default async function StandardsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <Notice ok={sp.ok} error={sp.error} />
+      {hasRole(profile.role, "committee") && <CommitteeNav role={profile.role} current="/standards" />}
       <h1>Standard ratings</h1>
       <p>
         The South Texas PHRF base handicaps for common designs. A boat&apos;s own rating can differ from its design&apos;s

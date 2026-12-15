@@ -35,7 +35,7 @@ export default async function BoatPage({ params, searchParams }: {
   return (
     <>
       <Notice ok={sp.ok} error={sp.error} />
-      <p className="small"><Link href="/committee/boats">← All boats</Link></p>
+      <p className="small"><Link href="/">← Boats &amp; ratings</Link></p>
       <h1>{boatTitle(boat)}</h1>
 
       <div className="two-col">
