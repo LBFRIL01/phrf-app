@@ -2,7 +2,7 @@
 import { back, requireRaceOfficer } from "@/lib/auth";
 import { centralToIso } from "@/lib/labels";
 import { CODE_LIST, formatTime, parseTime, type Code } from "@/lib/scoring";
-import { courseLegs, parseMarkList, type Mark } from "@/lib/marks";
+import { courseTotal, parseMarkList, type Mark } from "@/lib/marks";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const orNull = (v: string) => (v === "" ? null : v);
@@ -75,12 +75,14 @@ export async function saveCourse(f: FormData) {
   const { codes, unknown } = parseMarkList(s(f, "mark_list"), marks);
   if (unknown.length) back(ret, "error", `Not on the mark list: ${unknown.join(", ")}. Add the mark first, or check the spelling.`);
   const fromMarks = f.get("distance_from_marks") === "on";
-  const { total } = courseLegs(codes, marks);
+  const startFinish = numOrNull(s(f, "start_finish_nm")) ?? 0;
+  if (startFinish < 0) back(ret, "error", "The start and finish distance can't be negative.");
+  const total = courseTotal(codes, marks, startFinish);
   if (fromMarks && total == null) back(ret, "error", "List at least two marks to work out the distance from them.");
   const patch = {
     name: s(f, "name"), description: orNull(s(f, "description")),
     mark_codes: codes.length ? codes : null, marks: codes.length ? codes.join(" – ") : null,
-    distance_from_marks: fromMarks,
+    distance_from_marks: fromMarks, start_finish_nm: startFinish,
     distance_nm: fromMarks ? total : numOrNull(s(f, "distance_nm")), chart_url: orNull(s(f, "chart_url")),
     pursuit_ref_rating: Number(s(f, "pursuit_ref_rating") || 225), pursuit_ref_time: formatTime(refTime ?? 64800),
     sort_order: Number(s(f, "sort_order") || 0),

@@ -3,7 +3,8 @@ import { CommitteeNav } from "@/components/CommitteeNav";
 import { getViewer } from "@/lib/auth";
 import { formatDate, hasRole, ratingLabel } from "@/lib/labels";
 import { formatTime, parseTime } from "@/lib/scoring";
-import type { Course } from "@/lib/races";
+import type { Course, RaceMark } from "@/lib/races";
+import { CourseInfo, MarkList } from "@/components/CourseInfo";
 import {
   COMMITTEE_FILTERS, FILTERS, SORT_KEYS, matches, passes, sortBoats, startTime,
   type Filter, type ListBoat, type ListCourse, type SortKey,
@@ -29,7 +30,7 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
   const { supabase, profile } = await getViewer();
   const committee = hasRole(profile?.role, "committee");
 
-  const [ratingsRes, coursesRes, boatsRes, newsRes] = await Promise.all([
+  const [ratingsRes, coursesRes, boatsRes, newsRes, marksRes] = await Promise.all([
     supabase.rpc("public_ratings"),
     supabase.from("courses").select("*").is("hidden_at", null).order("sort_order").order("name"),
     committee
@@ -37,7 +38,9 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
       : Promise.resolve({ data: null }),
     supabase.from("announcements").select("id, title, body, pinned, created_at").eq("audience", "public").is("hidden_at", null)
       .order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(3),
+    supabase.from("race_marks").select("*").is("hidden_at", null).order("sort_order").order("code"),
   ]);
+  const marks = ((marksRes.data ?? []) as RaceMark[]).map((m) => ({ ...m, lat: Number(m.lat), lon: Number(m.lon) }));
   const news = (newsRes.data ?? []) as { id: string; title: string; body: string; pinned: boolean; created_at: string }[];
 
   // One row per boat: its current rating, plus (committee only) boats with no rating yet and their owners.
@@ -65,6 +68,7 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
   const showAll = sp.course === "all";
   const course = showAll ? null : courses.find((c) => c.name === sp.course) ?? courses[0] ?? null;
   const shownCourses = showAll ? courses : course ? [course] : [];
+  const shownCourseRows = ((coursesRes.data ?? []) as Course[]).filter((c) => shownCourses.some((sc) => sc.name === c.name));
 
   const sort: SortKey = SORT_KEYS.includes(sp.sort as SortKey) ? (sp.sort as SortKey) : "start";
   const desc = sp.dir === "desc";
@@ -123,6 +127,7 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
           {courses.length > 1 && <Link href={link({ course: "all" })} className={showAll ? "active" : undefined}>All courses</Link>}
         </nav>
       )}
+      <CourseInfo courses={shownCourseRows} marks={marks} />
 
       <form className="row" role="search" style={{ marginBottom: 8 }}>
         {sp.course && <input type="hidden" name="course" value={sp.course} />}
@@ -200,6 +205,7 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
           The race committee&apos;s sailing instructions and signals always win over this page.
         </details>
       )}
+      <MarkList marks={marks} />
       <p className="small">
         {all.length > 0 && <><a href="/ratings.csv">Download the ratings as a spreadsheet (CSV)</a> for scoring software such as Sailwave. · </>}
         <Link href="/announcements">PHRF announcements &amp; documents</Link>

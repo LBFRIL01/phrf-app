@@ -57,3 +57,10 @@ export function courseLegs(codes: string[], marks: Mark[]): { legs: Leg[]; total
   if (!legs.length) return { legs, total: null };
   return { legs, total: Math.round(legs.reduce((s, l) => s + l.nm, 0) * 100) / 100 };
 }
+
+/** A course's full length: its legs plus the run from the line to the first mark and from the last mark back to the line. */
+export function courseTotal(codes: string[], marks: Mark[], startFinishNm = 0): number | null {
+  const { total } = courseLegs(codes, marks);
+  if (total == null) return null;
+  return Math.round((total + 2 * startFinishNm) * 100) / 100;
+}

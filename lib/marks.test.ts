@@ -41,3 +41,16 @@ test("course length is the sum of the legs", () => {
   assert.equal(total, Math.round(2 * nauticalMiles(m("GAP"), m("5")) * 100) / 100);
   assert.equal(courseLegs(["GAP"], MARKS).total, null);
 });
+
+test("course total adds the line-to-gap run at both ends", async () => {
+  const { courseTotal } = await import("./marks.ts");
+  const m = [
+    { code: "GAP", lat: 27 + 48.0066 / 60, lon: -(97 + 23.1783 / 60) },
+    { code: "71", lat: 27 + 46.1220 / 60, lon: -(97 + 20.9430 / 60) },
+  ];
+  const plain = courseTotal(["GAP", "71", "GAP"], m)!;
+  assert.equal(courseTotal(["GAP", "71", "GAP"], m, 0.46), Math.round((plain + 0.92) * 100) / 100);
+  // course A from the May 2025 sheet is 6.36 nm; the chart gives within 0.05
+  assert.ok(Math.abs(courseTotal(["GAP", "71", "GAP"], m, 0.46)! - 6.36) < 0.05);
+  assert.equal(courseTotal(["GAP"], m, 0.46), null);
+});
