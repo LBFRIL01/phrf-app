@@ -415,5 +415,120 @@ do $$ begin assert not (select provisional from public_ratings() where sail_numb
 select make_rating_provisional((select id from ratings where rating = 99));
 do $$ begin assert (select provisional from public_ratings() where sail_number = 'USA 1234'), 'P put back'; end $$;
 
+-- ---------------------------------------------------------------------------
+-- Committee meetings: attendance, motions, consent agenda
+-- ---------------------------------------------------------------------------
+reset role;
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000e', 'member2@example.com'),
+  ('00000000-0000-0000-0000-00000000000f', 'member3@example.com');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select set_member_role('00000000-0000-0000-0000-00000000000e', 'committee');
+select set_member_role('00000000-0000-0000-0000-00000000000f', 'committee');
+-- a new boat to rate at the meeting
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select * from submit_application('{"type":"new","owner":{"full_name":"Olive Owner"},"boat":{"sail_number":"MTG 1","name":"Agenda"}}'::jsonb);
+
+-- only the chair schedules; members and owners cannot
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$insert into meetings (title, meets_at) values ('x', now())$$, 'row-level security');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+insert into meetings (title, meets_at, location) values ('Spring meeting', now() + interval '15 days', 'https://meet.example/abc');
+insert into meeting_items (meeting_id, application_id, title, consent, proposed_rating, proposed_provisional)
+  select (select id from meetings), id, 'Agenda (MTG 1)', true, 180, true from applications
+   where boat_id = (select id from boats where sail_number = 'MTG 1');
+insert into meeting_items (meeting_id, title) select id, 'Other business: fees' from meetings;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  assert (select count(*) from meetings) = 0, 'owners do not see meetings';
+  assert (select count(*) from meeting_items) = 0, 'owners do not see the agenda';
+end $$;
+select pg_temp.expect_error($$select attend_meeting((select id from meetings limit 1))$$, 'Only committee');
+
+-- nothing happens before the meeting starts
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select attend_meeting((select id from meetings))$$, 'not started');
+select pg_temp.expect_error($$select set_meeting_status((select id from meetings), 'open')$$, 'Only the rating chair');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select mark_meeting_notice((select id from meetings));
+select pg_temp.expect_error($$select open_motion((select id from meetings), 'consent', 'Approve the consent agenda')$$, 'Start the meeting');
+select set_meeting_status((select id from meetings), 'open');
+
+-- two present is not a quorum; votes need presence
+select attend_meeting((select id from meetings), true, true);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select attend_meeting((select id from meetings), true, true);
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select open_motion((select id from meetings), 'consent', 'Approve the consent agenda');
+select pg_temp.expect_error($$select open_motion((select id from meetings), 'other', 'Second motion')$$, 'Close the open motion');
+select vote_on_motion((select id from motions), 'yes');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select pg_temp.expect_error($$select vote_on_motion((select id from motions), 'yes')$$, 'present');
+select pg_temp.expect_error($$insert into motion_votes (motion_id, vote) select id, 'yes' from motions$$, 'row-level security');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select close_motion((select id from motions))$$, 'No quorum');
+
+-- third member joins; 3 yes passes and issues the rating
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+select attend_meeting((select id from meetings), true, true);
+select vote_on_motion((select id from motions), 'no');
+select vote_on_motion((select id from motions), 'yes');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select vote_on_motion((select id from motions), 'yes');
+select pg_temp.expect_error($$select close_motion((select id from motions))$$, 'Only the rating chair');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select set_meeting_status((select id from meetings), 'closed')$$, 'open motion');
+do $$ begin assert close_motion((select id from motions)) = 'passed', 'three yes votes pass'; end $$;
+do $$ begin
+  assert (select rating from public_ratings() where sail_number = 'MTG 1') = 180, 'consent agenda issued the rating';
+  assert (select provisional from public_ratings() where sail_number = 'MTG 1'), 'issued as provisional';
+  assert (select yes_count from motions) = 3 and (select remote_count from motions) = 3, 'tally recorded';
+  assert (select outcome from meeting_items where consent) = 'approved', 'consent item approved';
+  assert (select outcome from meeting_items where not consent) = 'pending', 'other items untouched';
+end $$;
+select pg_temp.expect_error($$select vote_on_motion((select id from motions), 'no')$$, 'closed');
+
+-- a motion short of 3 yes fails
+select open_motion((select id from meetings), 'item', 'Raise the fee', (select id from meeting_items where not consent));
+select vote_on_motion((select id from motions where status = 'open'), 'yes');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select vote_on_motion((select id from motions where status = 'open'), 'no');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+do $$ begin assert close_motion((select id from motions where status = 'open')) = 'failed', 'one yes fails'; end $$;
+select set_item_outcome((select id from meeting_items where not consent), 'tabled');
+
+-- closing the meeting freezes its record
+select set_meeting_status((select id from meetings), 'closed');
+select pg_temp.expect_error($$update meeting_items set proposed_rating = 1 where consent$$, 'closed');
+select pg_temp.expect_error($$select attend_meeting((select id from meetings), false)$$, 'not started');
+
+-- announcements and documents: committee posts, public sees only public ones
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+insert into announcements (title, body, audience) values ('Spring meeting set', 'See you there', 'public'), ('Committee only', 'shh', 'committee');
+insert into committee_documents (title, audience, storage_path, file_name) values
+  ('Handbook', 'public', 'docs/handbook.pdf', 'handbook.pdf'), ('Draft minutes', 'committee', 'docs/draft.pdf', 'draft.pdf');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$insert into announcements (title) values ('spam')$$, 'row-level security');
+do $$ begin
+  assert (select count(*) from announcements) = 1, 'owners see public announcements only';
+  assert (select count(*) from committee_documents) = 1, 'owners see public documents only';
+  assert document_readable('docs/handbook.pdf') and not document_readable('docs/draft.pdf'), 'public file readable, committee file not';
+end $$;
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+do $$ begin
+  assert (select count(*) from announcements) = 1, 'anyone sees public announcements';
+end $$;
+reset role;
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000e');
+update announcements set hidden_at = now() where title = 'Committee only';
+do $$ begin assert (select count(*) from announcements where hidden_at is null) = 2, 'members cannot hide others'' posts'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+update announcements set hidden_at = now() where title = 'Committee only';
+do $$ begin assert (select hidden_at from announcements where title = 'Committee only') is not null, 'chair can hide'; end $$;
+
 reset role;
 do $$ begin raise notice 'ALL DATABASE CHECKS PASSED'; end $$;

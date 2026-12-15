@@ -66,7 +66,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Re
       <h2>Rating rules</h2>
       <form action={saveSettings} className="card grid">
         <label>Organization name<input name="org_name" defaultValue={st?.org_name} /></label>
-        <label>Votes needed (quorum)<input name="quorum" type="number" min={1} defaultValue={st?.quorum} /></label>
+        <label>Quorum and yes votes needed <span className="hint">3 under the handbook</span><input name="quorum" type="number" min={1} defaultValue={st?.quorum} /></label>
+        <label>Members who may attend remotely <span className="hint">2 under the 2023 handbook (Art. IV 5)</span><input name="max_remote" type="number" min={0} defaultValue={st?.max_remote ?? 2} /></label>
         <label>Review window (days) <span className="hint">at least 14: two weeks&apos; notice to the owner</span><input name="review_days" type="number" min={14} defaultValue={st?.review_days} /></label>
         <div style={{ alignSelf: "end" }}><SubmitButton>Save rules</SubmitButton></div>
       </form>

@@ -9,33 +9,61 @@ someone else. Written for people who do not write code.
    boat, sails and prop, and upload photos and sail sheets. The boat is matched
    to an existing record by sail number ("USA 1234", "usa-1234" and "USA1234"
    count as the same boat).
-2. **It appears under Committee → New.** Anyone on the committee can look.
-3. **The chair opens voting** (Chair actions → Move to *In review*). The vote
-   deadline defaults to the review window set on the Admin page.
+2. **It appears under Committee → Applications.** Anyone on the committee can look.
+   A new boat can race at once if the chair issues a **provisional (P) rating**
+   (Chair actions → *Issue rating now*); the handbook lets the chair do that alone (Art. IV 2a).
+3. **The chair starts the review** (Chair actions → Move to *In review*). The
+   due date defaults to the review window set on the Admin page.
    If something is missing, choose *Needs info from owner* and write a note;
    the owner sees that note on their application page and can upload more files.
-4. **Members vote**: a proposed rating in seconds per mile, the adjustments
-   and reasons, and an optional comment, or *recuse* for a conflict of
-   interest. Votes can be changed until voting closes. Discussion goes in the
-   Discussion box and stays with the application as the record.
-   Owners never see draft votes or the discussion.
-5. **The chair issues the rating** once quorum is reached. The form is
-   pre-filled with the median vote. The rating is published on the public list
-   immediately, and any older rating for that boat and configuration is
-   replaced (but kept in the boat's history).
-6. **Made a mistake?** Press *Undo rating*. The old rating comes back and
-   voting reopens.
+4. **Members post a recommended rating online**: seconds per mile, the
+   adjustments and reasons, and an optional comment, or *recuse* for a conflict
+   of interest. Each member's **Your to-do** box on the Committee page lists
+   what still needs their recommendation. Discussion goes in the Discussion box
+   and stays with the application as the record. Owners never see
+   recommendations or the discussion.
+5. **The chair puts it on a meeting agenda** (Chair actions → *Add to agenda*,
+   or from the meeting page). The proposed rating starts as the members'
+   median recommendation, with a P for new boats. Items members agree on go on
+   the **consent agenda**.
+6. **The chair emails the owners** from the meeting page at least two weeks
+   before the meeting (Art. IV 7) and presses *I sent it today* to record it.
+7. **The meeting** is held on a video call. Everyone opens the meeting page and
+   presses *I'm here*. The chair moves the consent agenda as one motion, then
+   any items for discussion; members press Yes, No or Abstain; the chair closes
+   the vote. A motion needs 3 members present and 3 yes votes (Art. IV 5).
+   **Passed ratings are published straight away.** Closing the meeting freezes
+   its record, and the **minutes** are written from it (who attended, every
+   motion and how each member voted, each item's outcome).
+8. **Made a mistake?** Press *Undo rating* on the application. The old rating
+   comes back and the review reopens. A closed meeting can be reopened by the
+   chair to correct its record.
 
 An **appeal** is just another application with type *Appeal*; the chair moves
-it to *Appealed* to open voting.
+it to *Appealed* to open the review.
+
+**Fully virtual meetings.** The 2023 handbook allows at most 2 of the members
+present to attend remotely. The app records how many were remote and notes it
+in the minutes when that is exceeded. To make all-online meetings official,
+the MORF membership would need to amend Art. IV 5. When it does, raise
+*Members who may attend remotely* on the Admin page.
+
+## Announcements & documents
+
+**Committee → Announcements & documents** (also at `/announcements`) is the
+one place for committee news and files. Any committee member can post an
+announcement or upload a document, marked **Committee only** or **Everyone**.
+Public announcements also appear at the top of Boats & ratings. Scheduling a
+meeting can post its date publicly in one tick. Minutes of closed meetings are
+listed there automatically. Nothing is deleted: hide an item to take it down.
 
 ## Roles
 
 | Role | Can |
 | --- | --- |
 | Boat owner | Apply, upload files, see their own applications |
-| Committee member | Everything above for all applications, plus vote and discuss, and edit boat records |
-| Rating chair | Also open and close voting, ask for info, issue and undo ratings |
+| Committee member | Everything above for all applications, plus recommend ratings, discuss, attend and vote at meetings, post announcements and documents, and edit boat records |
+| Rating chair | Also start reviews, ask for info, schedule and run meetings (agenda, motions), issue P ratings, and undo ratings |
 | Admin | Also change roles, the rating rules, and import or undo imports; and everything a race officer can do |
 | Race officer | Run events: entries, races, finishes, results, protests, volunteers (not part of the rating committee) |
 

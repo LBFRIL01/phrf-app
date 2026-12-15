@@ -29,13 +29,16 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
   const { supabase, profile } = await getViewer();
   const committee = hasRole(profile?.role, "committee");
 
-  const [ratingsRes, coursesRes, boatsRes] = await Promise.all([
+  const [ratingsRes, coursesRes, boatsRes, newsRes] = await Promise.all([
     supabase.rpc("public_ratings"),
     supabase.from("courses").select("*").is("hidden_at", null).order("sort_order").order("name"),
     committee
       ? supabase.from("boats").select("id, sail_number, name, make, model, year, boat_owners(owners(full_name))").limit(5000)
       : Promise.resolve({ data: null }),
+    supabase.from("announcements").select("id, title, body, pinned, created_at").eq("audience", "public").is("hidden_at", null)
+      .order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(3),
   ]);
+  const news = (newsRes.data ?? []) as { id: string; title: string; body: string; pinned: boolean; created_at: string }[];
 
   // One row per boat: its current rating, plus (committee only) boats with no rating yet and their owners.
   const rated = (ratingsRes.data ?? []) as PublicRating[];
@@ -99,6 +102,16 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
         Every rated boat, its PHRF rating (seconds per mile, valid through December 31; <strong>P</strong> means provisional) and
         its pursuit start time. Need a rating? <Link href="/apply">Apply online</Link>.
       </p>
+
+      {news.length > 0 && (
+        <div className="notice ok small">
+          {news.map((n) => (
+            <div key={n.id} style={{ marginBottom: 4 }}><strong>{n.pinned && "📌 "}{n.title}</strong> <span className="muted">· {formatDate(n.created_at)}</span>
+              {n.body && <div style={{ whiteSpace: "pre-wrap" }}>{n.body.length > 240 ? n.body.slice(0, 240) + "…" : n.body}</div>}</div>
+          ))}
+          <Link href="/announcements">All PHRF announcements and documents</Link>
+        </div>
+      )}
 
       {courses.length > 0 && (
         <nav className="tabs" aria-label="Course for start times">
@@ -187,9 +200,10 @@ export default async function BoatsAndRatings({ searchParams }: { searchParams: 
           The race committee&apos;s sailing instructions and signals always win over this page.
         </details>
       )}
-      {all.length > 0 && (
-        <p className="small"><a href="/ratings.csv">Download the ratings as a spreadsheet (CSV)</a> for scoring software such as Sailwave.</p>
-      )}
+      <p className="small">
+        {all.length > 0 && <><a href="/ratings.csv">Download the ratings as a spreadsheet (CSV)</a> for scoring software such as Sailwave. · </>}
+        <Link href="/announcements">PHRF announcements &amp; documents</Link>
+      </p>
     </>
   );
 }
