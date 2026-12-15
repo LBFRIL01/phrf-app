@@ -19,6 +19,7 @@ function CourseFields({ c }: { c?: Course }) {
       <label className="checkbox" style={{ alignSelf: "end" }}>
         <input type="checkbox" name="distance_from_marks" defaultChecked={c ? c.distance_from_marks : true} /> Work out the distance from the marks
       </label>
+      <label>Line to first mark (nm) <span className="hint">(added at start and finish)</span><input name="start_finish_nm" inputMode="decimal" defaultValue={c?.start_finish_nm ?? 0} /></label>
       <label>Distance (nm) <span className="hint">(if not from the marks)</span><input name="distance_nm" inputMode="decimal" defaultValue={c?.distance_nm ?? ""} /></label>
       <label>Chart link<input name="chart_url" type="url" defaultValue={c?.chart_url ?? ""} /></label>
       <label>Pursuit: reference rating<input name="pursuit_ref_rating" inputMode="numeric" defaultValue={c?.pursuit_ref_rating ?? 225} /></label>
@@ -77,7 +78,8 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                 <thead><tr><th>Leg</th><th className="num">nm</th><th className="num">True bearing</th></tr></thead>
                 <tbody>
                   {legs.map((l, i) => <tr key={i}><td>{l.from} → {l.to}</td><td className="num">{l.nm.toFixed(2)}</td><td className="num">{l.bearing}°</td></tr>)}
-                  <tr><td><strong>Total</strong></td><td className="num"><strong>{total?.toFixed(2)}</strong></td><td></td></tr>
+                  {Number(c.start_finish_nm ?? 0) > 0 && <tr><td>Line ↔ first/last mark, both ends</td><td className="num">{(2 * Number(c.start_finish_nm)).toFixed(2)}</td><td></td></tr>}
+                  <tr><td><strong>Total</strong></td><td className="num"><strong>{total != null ? (total + 2 * Number(c.start_finish_nm ?? 0)).toFixed(2) : ""}</strong></td><td></td></tr>
                 </tbody>
               </table>
             )}

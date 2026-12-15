@@ -530,5 +530,15 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 update announcements set hidden_at = now() where title = 'Committee only';
 do $$ begin assert (select hidden_at from announcements where title = 'Committee only') is not null, 'chair can hide'; end $$;
 
+-- course marks: the Wednesday night courses carry their marks, the 0.46 nm
+-- line-to-gap allowance, and the sheet's distances unchanged
+reset role;
+set role anon;
+do $$ begin
+  assert (select mark_codes from courses where name = 'A') = array['GAP', '71', 'GAP'], 'course A marks are public';
+  assert (select start_finish_nm from courses where name = 'B') = 0.46, 'start/finish allowance';
+  assert (select distance_nm from courses where name = 'A') = 6.36, 'start sheet distance kept';
+end $$;
+
 reset role;
 do $$ begin raise notice 'ALL DATABASE CHECKS PASSED'; end $$;

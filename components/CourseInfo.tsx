@@ -19,6 +19,8 @@ export function CourseInfo({ courses, marks }: { courses: Course[]; marks: Mark[
       {courses.map((c) => {
         const codes = codesFor(c, marks);
         const { legs } = courseLegs(codes, marks);
+        const lead = Number(c.start_finish_nm ?? 0);
+        const route = lead > 0 && codes.length ? ["Start", ...codes, "Finish"] : codes;
         const note = c.description && !c.description.startsWith(SETUP_NOTE) ? c.description : null;
         const unique = [...new Set(codes)];
         return (
@@ -27,11 +29,15 @@ export function CourseInfo({ courses, marks }: { courses: Course[]; marks: Mark[
             {c.distance_nm ? <> · {Number(c.distance_nm)} nm</> : null}
             {codes.length ? (
               <>
-                {": "}<span style={{ fontWeight: 600 }}>{codes.join(" → ")}</span>
+                {": "}<span style={{ fontWeight: 600 }}>{route.join(" → ")}</span>
                 {note && <div>{note}</div>}
                 {legs.length > 0 && (
                   <div className="muted">
-                    Legs: {legs.map((l) => `${l.from}→${l.to} ${l.nm.toFixed(2)} nm at ${Math.round(l.bearing)}°`).join(" · ")}
+                    Legs: {[
+                      ...(lead > 0 ? [`Start→${codes[0]} ${lead.toFixed(2)} nm`] : []),
+                      ...legs.map((l) => `${l.from}→${l.to} ${l.nm.toFixed(2)} nm at ${Math.round(l.bearing)}°`),
+                      ...(lead > 0 ? [`${codes[codes.length - 1]}→Finish ${lead.toFixed(2)} nm`] : []),
+                    ].join(" · ")}
                   </div>
                 )}
                 <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
