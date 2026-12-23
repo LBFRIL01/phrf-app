@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { uploadFiles, type FileKind, MAX_FILE_MB } from "@/lib/upload";
-import type { AppType, Boat, Owner } from "@/lib/types";
+import type { AppType, OwnBoat, Owner } from "@/lib/types";
 
 type Prefill = Partial<Pick<Owner, "full_name" | "phone" | "club" | "us_sailing_number">>;
 
@@ -29,7 +29,7 @@ function toPayload(form: HTMLFormElement) {
   return out;
 }
 
-export function ApplyForm({ email, owner, boats }: { email: string; owner: Prefill; boats: Boat[] }) {
+export function ApplyForm({ email, owner, boats }: { email: string; owner: Prefill; boats: OwnBoat[] }) {
   const router = useRouter();
   const [type, setType] = useState<AppType>(boats.length ? "renewal" : "new");
   const [boatId, setBoatId] = useState<string>(boats[0]?.id ?? "");

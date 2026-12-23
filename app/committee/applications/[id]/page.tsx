@@ -159,6 +159,7 @@ export default async function ReviewApplication({ params, searchParams }: {
             {app.folder_url && <p>Folder: <a href={app.folder_url} target="_blank" rel="noreferrer">{app.folder_url}</a></p>}
             <AttachmentList supabase={supabase} applicationId={app.id} showHidden
               hideAction={toggleAttachment} />
+            <p className="small muted">Files added here are for the committee; the owner sees only the files they sent in.</p>
             <AttachmentUploader applicationId={app.id} />
           </div>
 
@@ -307,7 +308,7 @@ export default async function ReviewApplication({ params, searchParams }: {
                     <label className="checkbox"><input type="checkbox" name="provisional" defaultChecked={suggestProvisional} /> Provisional (P) <span className="hint">&nbsp;for a boat new to the area, for at least four regattas</span></label>
                     <label className="checkbox"><input type="checkbox" name="odd_ok" /> Not a step of 3 on purpose</label>
                     {currentFinal && (
-                      <label>Reason for a change of more than 6 <span className="hint">current final rating is {currentFinal.rating}; a final rating can move at most 6 a year unless, for example, the boat was changed</span>
+                      <label>Reason for a change of more than 6 <span className="hint">current final rating is {currentFinal.rating}; a final rating can move at most 6 a year unless, for example, the boat was changed; the owner sees this reason</span>
                         <input name="override_reason" /></label>
                     )}
                     <label>Adjustments<textarea name="adjustments" defaultValue={mine?.adjustments ?? ""} /></label>

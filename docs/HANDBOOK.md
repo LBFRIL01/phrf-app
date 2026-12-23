@@ -68,7 +68,20 @@ listed there automatically. Nothing is deleted: hide an item to take it down.
 | Race officer | Left over from an earlier version; can edit the course library |
 
 Everyone signs in as a boat owner first; an admin then changes their role on
-the Admin page. Keep **at least two admins**.
+the Admin page. Keep **at least two admins**. Only an admin can give someone a
+role; nobody can sign up as a committee member.
+
+**What people outside the committee can see.** Visitors see the rating list,
+start times and courses, and announcements and documents marked *Everyone*.
+Boat owners also see their own applications: what they filled in, the files
+they sent, the status, the rating, the chair's *Note to owner*, the reason for
+a change of more than 6, and the note sent with *Needs info from owner*. The
+database refuses them everything else, even if they know a page's address.
+Notes and extra columns from an imported spreadsheet are for the committee only.
+
+**To see the site as a visitor**, open it in a private (Incognito) window. **To
+see it as a boat owner**, sign in there with a second email address that has no
+role.
 
 ## Importing past applications
 
