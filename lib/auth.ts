@@ -28,11 +28,11 @@ export function back(path: string, kind: "ok" | "error", message: string): never
   redirect(`${base}${sep}${kind}=${encodeURIComponent(message)}${hash ? `#${hash}` : ""}`);
 }
 
-/** For race office pages: race officers and admins only. */
+/** For the course library: race officers and admins only (the database allows only them to change courses). */
 export async function requireRaceOfficer(nextPath: string) {
   const viewer = await getViewer();
   if (!viewer.user || !viewer.profile) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
-  if (!canRunRaces(viewer.profile.role)) redirect("/races?error=" + encodeURIComponent("That page is for race officers."));
+  if (!canRunRaces(viewer.profile.role)) redirect("/?error=" + encodeURIComponent("The course library is for admins."));
   return viewer as typeof viewer & { profile: Profile };
 }
 

@@ -10,6 +10,7 @@ const TABS: { href: string; label: string; min: Role }[] = [
   { href: "/announcements", label: "Announcements & documents", min: "committee" },
   { href: "/", label: "Boats & ratings", min: "committee" },
   { href: "/standards", label: "Standard ratings", min: "committee" },
+  { href: "/committee/courses", label: "Courses", min: "admin" },
   { href: "/admin", label: "Admin", min: "admin" },
 ];
 

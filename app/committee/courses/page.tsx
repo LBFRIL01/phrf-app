@@ -4,8 +4,9 @@ import type { Course, RaceMark } from "@/lib/races";
 import { courseLegs, type Mark } from "@/lib/marks";
 import { formatTime, parseTime } from "@/lib/scoring";
 import { Notice } from "@/components/Notice";
+import { CommitteeNav } from "@/components/CommitteeNav";
 import { SubmitButton } from "@/components/SubmitButton";
-import { hideMark, saveCourse, saveMark, toggleCourse } from "../actions";
+import { hideMark, saveCourse, saveMark, toggleCourse } from "./actions";
 
 export const metadata = { title: "Courses" };
 
@@ -38,7 +39,7 @@ const fmtDeg = (v: number, pos: string, neg: string) => {
 
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const { supabase } = await requireRaceOfficer("/race-office/courses");
+  const { supabase, profile } = await requireRaceOfficer("/committee/courses");
   const [{ data }, { data: md }] = await Promise.all([
     supabase.from("courses").select("*").order("sort_order").order("name"),
     supabase.from("race_marks").select("*").is("hidden_at", null).order("sort_order").order("code"),
@@ -50,11 +51,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <Notice ok={sp.ok} error={sp.error} />
-      <p className="small"><Link href="/race-office">← Race office</Link></p>
+      <CommitteeNav role={profile.role} current="/committee/courses" />
       <h1>Course library</h1>
       <p>
         Write each course as its marks in order and the app works out the distance from the charted positions below.
-        Distances are used for time-on-distance scoring and for <Link href="/">pursuit start times</Link>: a boat
+        Distances are used for the <Link href="/">pursuit start times</Link> on Boats &amp; ratings (the race site copies these courses separately): a boat
         with the reference rating starts at the reference time; slower boats start earlier by the distance in seconds for
         each second per mile, faster boats later.
       </p>

@@ -3,7 +3,8 @@ import Link from "next/link";
 import "./globals.css";
 import { isConfigured } from "@/lib/env";
 import { getViewer } from "@/lib/auth";
-import { canRunRaces, hasRole } from "@/lib/labels";
+import { hasRole } from "@/lib/labels";
+import { RACE_SITE_URL } from "@/lib/site";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 
 export const metadata: Metadata = {
@@ -27,11 +28,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="logo">South Texas PHRF</Link>
             <nav aria-label="Main">
               <Link href="/">Boats &amp; ratings</Link>
-              <Link href="/races">Races</Link>
+              <a href={RACE_SITE_URL}>Races ↗</a>
               <Link href="/apply">Apply</Link>
               {profile && <Link href="/my">My applications</Link>}
               {hasRole(role, "committee") && <Link href="/committee">Committee</Link>}
-              {canRunRaces(role) && <Link href="/race-office">Race office</Link>}
               {profile ? (
                 <form action="/auth/signout" method="post">
                   <button className="linkish" type="submit">Sign out</button>
