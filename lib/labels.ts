@@ -37,7 +37,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 // rating committee, so ranks like a boat owner here (see canRunRaces).
 const RANK: Record<Role, number> = { owner: 0, race_officer: 0, committee: 1, chair: 2, admin: 3 };
 
-/** Race officers and admins run events, entries, scoring and results. */
+/** Race officers and admins can edit the course library. */
 export function canRunRaces(role: Role | null | undefined): boolean {
   return role === "race_officer" || role === "admin";
 }

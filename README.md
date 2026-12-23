@@ -5,9 +5,9 @@ ratings online, the committee reviews and votes from anywhere, and the
 current ratings are published for race committees. It installs on a phone
 like an app.
 
-It also runs races for Bay Yacht Club (regattas, entries, scoring, results
-and pursuit start times), built on the same boat records, so a boat's
-current rating comes with its entry.
+It also shows pursuit start times and each course's marks. Races, entries
+and results run on Bay Yacht Club's separate race site (LBFRIL01/byc-races),
+which copies its ratings from this app.
 
 ## What it does today
 
@@ -18,8 +18,7 @@ current rating comes with its entry.
 | Committee members | See every application with its files, compare with sister ships, discuss, and vote with adjustments and reasons, or recuse |
 | Rating chair | Open and close voting, ask the owner for more information, issue the final rating, and undo a rating if needed |
 | Admins | Give people roles, set the quorum and review window, and import past applications from a spreadsheet |
-| Racers | See pursuit start times for every course, event notices, entry lists and posted results; enter their boat online, keep crew and emergency contacts, file a protest, sign up to volunteer |
-| Race officers | Set up events, classes, races and the course library; take entries (rating pulled automatically), check boats in, record finishes on a phone (works with no signal), post provisional and final results, schedule protest hearings, track volunteers |
+| Racers | See pursuit start times and what each course is (its marks) |
 
 Nothing important is ever deleted. Ratings that are replaced or undone stay in
 each boat's history, hidden files and comments can be shown again, and imports
