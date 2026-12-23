@@ -65,7 +65,7 @@ listed there automatically. Nothing is deleted: hide an item to take it down.
 | Committee member | Everything above for all applications, plus recommend ratings, discuss, attend and vote at meetings, post announcements and documents, and edit boat records |
 | Rating chair | Also start reviews, ask for info, schedule and run meetings (agenda, motions), issue P ratings, and undo ratings |
 | Admin | Also change roles, the rating rules, the course library, and import or undo imports |
-| Race officer | Left over from before racing moved to the race site; can edit the course library |
+| Race officer | Left over from an earlier version; can edit the course library |
 
 Everyone signs in as a boat owner first; an admin then changes their role on
 the Admin page. Keep **at least two admins**.
@@ -141,13 +141,10 @@ not deleted, and **Undo import** brings it back.
 
 ## Boats & ratings, start times and courses
 
-Races, entries, results, standings and protests are run on Bay Yacht Club's
-own race site (https://byc-races.vercel.app, its own repository
-`LBFRIL01/byc-races`). It copies boats and ratings from this app's
-`/ratings.csv`. The **Races ↗** menu item and any old race links go there.
-Race records entered here before the move are still in the database
-(`events`, `event_entries`, `races`, `race_finishes`, `protests`); they are
-no longer shown.
+This app does not run races. Race sites (such as Bay Yacht Club's) copy boats
+and ratings from its `/ratings.csv`. The database still has the empty race
+tables from an earlier version (`events`, `event_entries`, `races`,
+`race_finishes`, `protests`); nothing uses them.
 
 **Boats & ratings and pursuit start times.** The home page, **Boats &
 ratings**, is the one list of every rated boat: rating, P flag, expiry and
@@ -169,8 +166,7 @@ out the distance from the marks* to use the chart instead of a typed
 distance. Mark positions come from the CCYC Corpus Christi Bay Race Course
 Marks chart (rev. 2/1/2010) and are listed on the same page. Courses A, B, E
 and F keep the May 2025 pursuit sheet's distances (A 6.36, B 4.13, E 7.05,
-F 6.17 nm), which match the chart to within 0.04 nm. The race site keeps its
-own copy of the courses, so change both when a course changes.
+F 6.17 nm), which match the chart to within 0.04 nm.
 
 ## Making changes to the app
 
@@ -199,8 +195,6 @@ already been run; add a new one instead.
 - **Ratings list**: the *Download this list as a spreadsheet* link on the home page.
 - **Everything**: in Supabase, **Table Editor → pick a table → Export to CSV**
   for `boats`, `owners`, `applications`, `votes`, `comments` and `ratings`
-  (plus the old race tables, `events`, `event_entries`, `races`,
-  `race_finishes` and `protests`, if anything was entered before racing moved).
   Do this at the end of each season and keep the files in the committee's
   Google Drive.
 - **Files**: in Supabase **Storage → attachments**.

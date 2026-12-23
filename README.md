@@ -5,9 +5,8 @@ ratings online, the committee reviews and votes from anywhere, and the
 current ratings are published for race committees. It installs on a phone
 like an app.
 
-It also shows pursuit start times and each course's marks. Races, entries
-and results run on Bay Yacht Club's separate race site (LBFRIL01/byc-races),
-which copies its ratings from this app.
+It also shows pursuit start times and each course's marks. Race sites copy
+their ratings from its public `/ratings.csv`.
 
 ## What it does today
 

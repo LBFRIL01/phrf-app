@@ -1,7 +1,7 @@
 "use server";
 import { back, requireRaceOfficer } from "@/lib/auth";
 import { courseTotal, parseMarkList, type Mark } from "@/lib/marks";
-import { formatTime, parseTime } from "@/lib/scoring";
+import { formatTime, parseTime } from "@/lib/time";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const orNull = (v: string) => (v === "" ? null : v);
@@ -9,8 +9,7 @@ const numOrNull = (v: string) => (v === "" ? null : Number(v));
 const check = (ret: string, error: { message: string } | null) => { if (error) back(ret, "error", error.message); };
 
 // The course library: courses and the race marks they are written with. The
-// pursuit start times on Boats & ratings come from here. (Races themselves are
-// run on the club's race site.)
+// pursuit start times on Boats & ratings come from here.
 
 export async function saveCourse(f: FormData) {
   const ret = "/committee/courses";

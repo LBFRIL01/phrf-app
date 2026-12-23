@@ -33,8 +33,9 @@ export const ROLE_LABEL: Record<Role, string> = {
   admin: "Admin",
 };
 
-// Rank on the rating side. A race officer runs races but is not on the
-// rating committee, so ranks like a boat owner here (see canRunRaces).
+// Rank on the rating side. A race officer (left over from when this app ran
+// races) can edit the course library but is not on the rating committee, so
+// ranks like a boat owner here (see canRunRaces).
 const RANK: Record<Role, number> = { owner: 0, race_officer: 0, committee: 1, chair: 2, admin: 3 };
 
 /** Race officers and admins can edit the course library. */

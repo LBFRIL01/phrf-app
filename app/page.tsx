@@ -2,8 +2,8 @@ import Link from "next/link";
 import { CommitteeNav } from "@/components/CommitteeNav";
 import { getViewer } from "@/lib/auth";
 import { formatDate, hasRole, ratingLabel } from "@/lib/labels";
-import { formatTime, parseTime } from "@/lib/scoring";
-import type { Course, RaceMark } from "@/lib/races";
+import { formatTime, parseTime } from "@/lib/time";
+import type { Course, RaceMark } from "@/lib/courses";
 import { CourseInfo, MarkList } from "@/components/CourseInfo";
 import {
   COMMITTEE_FILTERS, FILTERS, SORT_KEYS, matches, passes, sortBoats, startTime,

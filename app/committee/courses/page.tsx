@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { requireRaceOfficer } from "@/lib/auth";
-import type { Course, RaceMark } from "@/lib/races";
+import type { Course, RaceMark } from "@/lib/courses";
 import { courseLegs, type Mark } from "@/lib/marks";
-import { formatTime, parseTime } from "@/lib/scoring";
+import { formatTime, parseTime } from "@/lib/time";
 import { Notice } from "@/components/Notice";
 import { CommitteeNav } from "@/components/CommitteeNav";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -55,7 +55,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       <h1>Course library</h1>
       <p>
         Write each course as its marks in order and the app works out the distance from the charted positions below.
-        Distances are used for the <Link href="/">pursuit start times</Link> on Boats &amp; ratings (the race site copies these courses separately): a boat
+        Distances are used for the <Link href="/">pursuit start times</Link> on Boats &amp; ratings: a boat
         with the reference rating starts at the reference time; slower boats start earlier by the distance in seconds for
         each second per mile, faster boats later.
       </p>
