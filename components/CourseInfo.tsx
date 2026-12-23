@@ -1,8 +1,8 @@
 import { courseLegs, parseMarkList, type Mark } from "@/lib/marks";
-import type { Course } from "@/lib/races";
+import type { Course } from "@/lib/courses";
 
 // The note the app wrote on every course when it loaded the marks chart. It is
-// meant for the race office, so racers don't see it.
+// meant for whoever keeps the course library, so racers don't see it.
 const SETUP_NOTE = "Distance worked out from the May 2025 pursuit start sheet";
 
 function codesFor(c: Course, marks: Mark[]): string[] {

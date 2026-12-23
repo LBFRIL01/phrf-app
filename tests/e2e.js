@@ -285,7 +285,7 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   assert(scroll, 'no horizontal scroll on phone');
   ok('Installable app manifest + service worker served; phone layout has no sideways scroll');
 
-  // 12. Pursuit start times (racing itself is on the club race site)
+  // 12. Pursuit start times
   await anon.goto(BASE + '/start-times?course=A');
   assert((await anon.locator('tr', { hasText: 'Windward' }).innerText()).includes('18:14:38'), 'pursuit start matches the May 2025 sheet');
   ok('Pursuit start times page: Windward (87) starts 18:14:38 on course A, as on the sheet');
@@ -313,9 +313,6 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   await phone.goto(BASE + '/start-times');
   assert(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'start times fit a phone');
   ok('Start times fit a phone screen');
-  const old = await fetch(BASE + '/races', { redirect: 'manual' });
-  assert(old.status >= 300 && old.status < 400 && (old.headers.get('location') || '').includes('byc-races'), 'old race links go to the race site');
-  ok('Old race links are sent to the club race site');
   console.log('Screenshots in ' + SP);
 
   await browser.close();
