@@ -11,7 +11,7 @@ export const metadata = { title: "Standard ratings" };
 
 export default async function StandardsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const { supabase, profile } = await requireRole("owner", "/standards");
+  const { supabase, profile } = await requireRole("committee", "/standards");
   const admin = hasRole(profile.role, "admin");
   const showHidden = admin && sp.hidden === "1";
   const { data } = await supabase.from("standard_ratings").select("id, design, rating, notes, hidden_at, updated_at")
@@ -28,7 +28,7 @@ export default async function StandardsPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <Notice ok={sp.ok} error={sp.error} />
-      {hasRole(profile.role, "committee") && <CommitteeNav role={profile.role} current="/standards" />}
+      <CommitteeNav role={profile.role} current="/standards" />
       <h1>Standard ratings</h1>
       <p>
         The South Texas PHRF base handicaps for common designs. A boat&apos;s own rating can differ from its design&apos;s

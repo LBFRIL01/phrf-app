@@ -1,7 +1,7 @@
 // Service worker: lets the app install to a phone and show something useful
 // with no signal. Pages always come from the network when possible, so people
 // never see stale ratings; the last copy is shown only when offline.
-const CACHE = "phrf-v3";
+const CACHE = "phrf-v4";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -18,8 +18,14 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
+  // Signing out also clears the saved list: a committee member's copy names boat owners.
+  if (req.method === "POST" && url.origin === self.location.origin && url.pathname === "/auth/signout") {
+    event.waitUntil(caches.open(CACHE).then((c) => c.keys().then((keys) =>
+      Promise.all(keys.filter((k) => new URL(k.url).pathname === "/").map((k) => c.delete(k))))));
+    return;
+  }
+  if (req.method !== "GET") return;
   if (url.origin !== self.location.origin) return;
 
   // Static build files never change name, so cache them forever.

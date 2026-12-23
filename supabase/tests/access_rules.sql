@@ -40,19 +40,20 @@ select * from submit_application('{"type":"new","owner":{"full_name":"Olive Owne
   "boat":{"sail_number":"USA 1234","name":"Windward","make":"J/Boats","model":"J/105","year":"1995"},
   "sails":{"spinnaker":"asymmetric"}}'::jsonb);
 do $$ begin
-  assert (select count(*) from applications) = 1, 'owner sees own application';
-  assert (select count(*) from boats) = 1, 'owner sees own boat';
-  assert (select details->'sails'->>'spinnaker' from applications) = 'asymmetric', 'details kept';
+  assert (select count(*) from my_applications()) = 1, 'owner sees own application';
+  assert (select count(*) from my_boats()) = 1, 'owner sees own boat';
+  assert (select details->'sails'->>'spinnaker' from my_applications()) = 'asymmetric', 'details kept';
+  assert (select full_name from my_owner_details()) = 'Olive Owner', 'owner sees own details';
 end $$;
 -- owner cannot vote, read votes, or change status
-select pg_temp.expect_error($$insert into votes (application_id, proposed_rating) select id, 90 from applications$$, 'Voting is closed');
-select pg_temp.expect_error($$select set_application_status((select id from applications), 'in_review')$$, 'Only the rating chair');
+select pg_temp.expect_error($$insert into votes (application_id, proposed_rating) select id, 90 from my_applications()$$, 'Voting is closed');
+select pg_temp.expect_error($$select set_application_status((select id from my_applications()), 'in_review')$$, 'Only the rating chair');
 
 -- a stranger sees nothing
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 do $$ begin
-  assert (select count(*) from applications) = 0, 'stranger sees no applications';
-  assert (select count(*) from boats) = 0, 'stranger sees no boats';
+  assert (select count(*) from my_applications()) = 0, 'stranger sees no applications';
+  assert (select count(*) from my_boats()) = 0, 'stranger sees no boats';
 end $$;
 
 -- same sail number written differently reuses the boat
@@ -70,7 +71,7 @@ do $$ begin assert (select review_deadline from applications where number like '
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 insert into votes (application_id, proposed_rating, adjustments) select id, 90, '-6 asym' from applications where number like '%0001';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select pg_temp.expect_error($$insert into votes (application_id, proposed_rating) select id, 90 from applications where number like '%0001'$$, 'row-level security');
+select pg_temp.expect_error($$insert into votes (application_id, proposed_rating) select id, 90 from my_applications() where number like '%0001'$$, 'row-level security');
 do $$ begin assert (select count(*) from votes) = 0, 'owner cannot read votes'; end $$;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 update votes set proposed_rating = 87;
@@ -133,7 +134,7 @@ select pg_temp.expect_error($$select import_applications('[]'::jsonb)$$, 'Only a
 
 -- storage: owner may upload to own application folder, not others
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-insert into storage.objects (bucket_id, name) select 'attachments', id || '/photo.jpg' from applications where number like '%0001';
+insert into storage.objects (bucket_id, name) select 'attachments', id || '/photo.jpg' from my_applications() where number like '%0001';
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select pg_temp.expect_error($$insert into storage.objects (bucket_id, name) select 'attachments', '00000000-0000-0000-0000-000000000001/x.jpg'$$, 'row-level security');
 
@@ -167,7 +168,7 @@ end $$;
 set role authenticated;
 
 
--- standard ratings: anyone signed in can read, only admins change; loads are undoable
+-- standard ratings: the committee can read, only admins change; loads are undoable
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect_error($$select import_standard_ratings('[{"design":"J 105","rating":"87"}]'::jsonb)$$, 'Only an admin');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
@@ -183,10 +184,11 @@ do $$ begin
 end $$;
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-do $$ begin assert (select count(*) from standard_ratings) = 5, 'owners can look up standard ratings'; end $$;
+do $$ begin assert (select count(*) from standard_ratings) = 0, 'owners cannot read the committee''s standard ratings'; end $$;
 select pg_temp.expect_error($$insert into standard_ratings (design, rating) values ('Fake 1', 1)$$, 'row-level security');
 update standard_ratings set rating = 1 where design = 'J 105';
-do $$ begin assert (select rating from standard_ratings where design = 'J 105') = 87, 'owners cannot edit the list'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin assert (select rating from standard_ratings where design = 'J 105') = 87, 'owners cannot edit the list; members can read it'; end $$;
 select pg_temp.expect_error($$delete from standard_ratings$$, 'permission denied');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 update standard_ratings set rating = 88 where design = 'J 105';
@@ -198,8 +200,8 @@ do $$ begin
   assert (select count(*) from standard_ratings where hidden_at is null) = 4, 'undo brings the old list back (hidden row stays hidden)';
   assert (select rating from standard_ratings where design = 'J 105') = 88, 'admin edit kept';
 end $$;
-select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-do $$ begin assert (select count(*) from standard_ratings) = 4, 'hidden rows are not shown to owners'; end $$;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+do $$ begin assert (select count(*) from standard_ratings) = 4, 'hidden rows are not shown to members'; end $$;
 
 -- ratings already assigned (for example the pursuit sheet)
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
@@ -291,11 +293,11 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 update events set status = 'open';
 -- an owner enters their own boat; the rating comes with it
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
-select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from boats where name = 'Windward'), 'skipper_name', 'Olive'))$$, 'waiver');
+select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from my_boats() where name = 'Windward'), 'skipper_name', 'Olive'))$$, 'waiver');
 select enter_event(jsonb_build_object('event_id', (select id from events), 'class_id', (select id from event_classes),
-  'boat_id', (select id from boats where name = 'Windward'), 'skipper_name', 'Olive Owner', 'waiver', true,
+  'boat_id', (select id from my_boats() where name = 'Windward'), 'skipper_name', 'Olive Owner', 'waiver', true,
   'emergency_contact', 'Sam', 'emergency_phone', '555-0100', 'crew', 'Pat'));
-select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from boats where name = 'Windward'), 'skipper_name', 'Olive', 'waiver', true))$$, 'already entered');
+select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from my_boats() where name = 'Windward'), 'skipper_name', 'Olive', 'waiver', true))$$, 'already entered');
 do $$ begin
   assert (select rating from event_entries where boat_name = 'Windward') = 87, 'entry carries the current rating';
   assert (select emergency_phone from entry_details) = '555-0100', 'entrant sees own details';
@@ -319,9 +321,11 @@ update race_finishes set finish_time = '19:01:03', note = 'Corrected from the RC
 select pg_temp.expect_error($$delete from race_finishes$$, 'permission denied');
 do $$ begin
   assert (select count(*) from entry_details) = 2, 'race officer sees entry details';
-  assert (select count(*) from activity where action = 'finish_changed' and details -> 'before' ->> 'time' = '19:01:02') = 1, 'score changes are logged with the old value';
 end $$;
 reset role;
+do $$ begin
+  assert (select count(*) from activity where action = 'finish_changed' and details -> 'before' ->> 'time' = '19:01:02') = 1, 'score changes are logged with the old value';
+end $$;
 set role anon;
 select pg_temp.as_user(null);
 do $$ begin
@@ -368,7 +372,7 @@ update events set entry_closes_on = current_date - 1;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000c');
 select pg_temp.expect_error($$select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_name', 'Late', 'skipper_name', 'L', 'waiver', true))$$, 'Entries closed');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
-select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', (select id from boats where name = 'T-Rex'), 'skipper_name', 'Terry Elder'));
+select enter_event(jsonb_build_object('event_id', (select id from events), 'boat_id', current_setting('test.trex'), 'skipper_name', 'Terry Elder'));
 do $$ begin assert (select count(*) from event_entries) = 3, 'race officers can enter any boat late'; end $$;
 
 -- race marks: anyone can read the chart positions; only race officers change them
@@ -540,5 +544,102 @@ do $$ begin
   assert (select distance_nm from courses where name = 'A') = 6.36, 'start sheet distance kept';
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- The committee's side is out of reach of everyone else
+-- ---------------------------------------------------------------------------
 reset role;
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-000000000010', 'pat@example.com'),
+  ('00000000-0000-0000-0000-000000000011', 'nosy@example.com');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select import_applications('[{"sail_number":"PVT 1","boat_name":"Private","owner_name":"Pat","owner_email":"pat@example.com",
+  "status":"rated","rating":"150","notes":"SECRET remark","folder_url":"https://drive.example/x","extra":{"Brooke to Confirm":"SECRET check"}}]'::jsonb, 'private.csv');
+update boats set notes = 'SECRET boat note' where sail_number = 'PVT 1';
+reset role;
+create temp table t_pvt as select a.id, a.boat_id from applications a join boats b on b.id = a.boat_id where b.sail_number = 'PVT 1';
+grant select on t_pvt to authenticated, anon;
+set role authenticated;
+-- the committee adds a file to that application
+insert into attachments (application_id, storage_path, file_name) select id, id || '/committee.pdf', 'committee.pdf' from t_pvt;
+insert into storage.objects (bucket_id, name, owner_id) select 'attachments', id || '/committee.pdf', auth.uid()::text from t_pvt;
+
+create or replace function pg_temp.expect_no_committee_data(who text) returns void language plpgsql as $f$
+declare t text; n int;
+begin
+  foreach t in array array['applications', 'boats', 'boat_owners', 'owners', 'ratings', 'votes', 'comments', 'activity', 'settings',
+    'standard_ratings', 'import_batches', 'meetings', 'meeting_items', 'meeting_attendance', 'motions', 'motion_votes'] loop
+    begin
+      execute format('select count(*) from public.%I', t) into n;
+    exception when insufficient_privilege then n := 0; end;
+    assert n = 0, who || ' can read ' || t;
+  end loop;
+  assert (select count(*) from announcements where audience <> 'public' or hidden_at is not null) = 0, who || ' can read committee announcements';
+  assert (select count(*) from committee_documents where audience <> 'public' or hidden_at is not null) = 0, who || ' can read committee documents';
+end $f$;
+grant execute on function pg_temp.expect_no_committee_data(text) to authenticated, anon;
+
+-- the owner of an imported application sees it, without the committee's remarks or files
+select pg_temp.as_user('00000000-0000-0000-0000-000000000010');
+select pg_temp.expect_no_committee_data('an owner');
+do $$ begin
+  assert (select final_rating from my_applications()) = 150, 'owner sees their imported application and rating';
+  assert (select x::text from my_applications() x) not like '%SECRET%', 'no imported remarks';
+  assert (select x::text from my_applications() x) not like '%drive.example%', 'no folder link';
+  assert (select x::text from my_boats() x) not like '%SECRET%', 'no boat notes';
+  assert (select count(*) from attachments) = 0, 'no committee files';
+  assert (select count(*) from storage.objects where bucket_id = 'attachments') = 0, 'committee files cannot be downloaded';
+  assert (select count(*) from profiles) = 1, 'only their own profile';
+end $$;
+-- they can still send in a file and open it
+insert into storage.objects (bucket_id, name, owner_id) select 'attachments', id || '/mine.jpg', auth.uid()::text from t_pvt returning name;
+insert into attachments (application_id, storage_path, file_name) select id, id || '/mine.jpg', 'mine.jpg' from t_pvt;
+do $$ begin
+  assert (select count(*) from attachments) = 1, 'owner sees own file';
+  assert (select count(*) from storage.objects where bucket_id = 'attachments') = 1, 'owner opens own file';
+end $$;
+
+-- applying with somebody else's sail number reveals none of the committee's records
+select pg_temp.as_user('00000000-0000-0000-0000-000000000011');
+select * from submit_application('{"type":"new","owner":{"full_name":"Nosy"},"boat":{"sail_number":"PVT-1"}}'::jsonb);
+select pg_temp.expect_no_committee_data('someone who claimed a boat');
+do $$ begin
+  assert (select count(*) from my_applications()) = 1, 'only their own application';
+  assert (select x::text from my_boats() x) not like '%SECRET%', 'no boat notes for a claimed boat';
+  assert (select count(*) from my_application_history((select id from t_pvt))) = 0, 'no history of others'' applications';
+  assert (select count(*) from attachments) = 0, 'no files of others';
+end $$;
+select pg_temp.expect_error($$select * from final_change_over_year((select boat_id from t_pvt), 0)$$, 'permission denied');
+
+-- a note reaches the owner only when the chair asks for information
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select set_application_status((select id from applications where submitted_by = '00000000-0000-0000-0000-000000000011'), 'needs_info', null, 'Send a photo');
+select set_application_status((select id from applications where submitted_by = '00000000-0000-0000-0000-000000000011'), 'in_review', null, 'INTERNAL');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000011');
+do $$ begin
+  assert (select string_agg(note, ',') from my_application_history((select id from my_applications()))) = 'Send a photo', 'only the request for information';
+end $$;
+
+-- a race officer is not on the committee; neither is a visitor
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+select set_member_role('00000000-0000-0000-0000-000000000011', 'race_officer');
+select pg_temp.as_user('00000000-0000-0000-0000-000000000011');
+select pg_temp.expect_no_committee_data('a race officer');
+reset role;
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.expect_no_committee_data('a visitor');
+select pg_temp.expect_error($$select * from my_applications()$$, 'permission denied');
+do $$ begin
+  assert (select count(*) from public_ratings()) > 0 and (select count(*) from courses) > 0, 'ratings and start times stay public';
+end $$;
+
+-- with no admin left, the next new person does not become one
+reset role;
+begin;
+update profiles set role = 'owner' where role = 'admin';
+insert into auth.users (email) values ('late@example.com');
+do $$ begin assert (select role from profiles where email = 'late@example.com') = 'owner', 'only the first person ever becomes admin'; end $$;
+rollback;
+
 do $$ begin raise notice 'ALL DATABASE CHECKS PASSED'; end $$;

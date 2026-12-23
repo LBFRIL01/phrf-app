@@ -238,8 +238,10 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   await brooke.waitForSelector('text=Imported standard.csv');
   assert(sql("select count(*) from standard_ratings") === '4', 'standard list loaded');
   await owner.goto(BASE + '/standards?q=j-105');
-  assert(await owner.locator('tr', { hasText: 'J 105' }).locator('text=87').count() === 1, 'owner can look up the standard list');
-  assert(await owner.locator('summary:has-text("Edit")').count() === 0, 'owner cannot edit');
+  assert(/That page is for the rating committee/.test(await notice(owner)), 'owner is kept out of the standard list');
+  await alex.goto(BASE + '/standards?q=j-105');
+  assert(await alex.locator('tr', { hasText: 'J 105' }).locator('text=87').count() === 1, 'members can look up the standard list');
+  assert(await alex.locator('summary:has-text("Edit")').count() === 0, 'members cannot edit');
   await brooke.goto(BASE + '/standards?q=santana');
   await brooke.click('summary:has-text("Edit")');
   await brooke.fill('details[open] input[name=rating]', '248');
@@ -248,7 +250,7 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   assert(sql("select rating from standard_ratings where design='Santana 22'") === '248', 'admin edit');
   await brooke.goto(`${BASE}/committee/applications/${appId}`);
   assert((await brooke.locator('dd', { hasText: 'J 105' }).innerText()).includes('87'), 'standard rating shown on review page');
-  ok('Standard ratings: loaded from CSV, searchable by owners, edited by admin, shown on the application review');
+  ok('Standard ratings: loaded from CSV, searchable by the committee, edited by admin, shown on the application review');
 
   fs.writeFileSync(SP + '/pursuit.csv', [
     'Boat Name,Skipper,Boat Make,Sail No.,PHRF Rating,Provisional,Configuration,Times Verified,Course A start',
@@ -307,7 +309,7 @@ const notice = async (page) => (await page.locator('.notice').allInnerTexts()).j
   await bCard.locator('button:has-text("Save")').first().click();
   await brooke.waitForSelector('text=Not on the mark list: 99');
   await anon.goto(BASE + '/start-times?course=F');
-  assert(await anon.locator('text=Course F · 7.07 nm').count() === 1, 'start times use the chart distance');
+  assert(await anon.locator('a:has-text("Course F · 7.07 nm")').count() === 1, 'start times use the chart distance');
   ok('Course written as marks (GAP 5 GAP) gets its distance from the chart plus 0.46 nm each end; unknown marks are refused');
 
   await phone.goto(BASE + '/start-times');

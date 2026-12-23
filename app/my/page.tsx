@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { TYPE_LABEL, boatTitle, formatDate } from "@/lib/labels";
-import type { Application, Boat } from "@/lib/types";
+import type { OwnApplication } from "@/lib/types";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Notice } from "@/components/Notice";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -12,18 +12,17 @@ export const metadata = { title: "My applications" };
 export default async function MyApplications({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const { supabase, profile } = await requireRole("owner", "/my");
-  const { data } = await supabase
-    .from("applications").select("*, boats(name, sail_number)")
-    .or(`submitted_by.eq.${profile.id},owner_id.in.(${await ownerIds(supabase, profile.id)})`)
-    .order("received_at", { ascending: false });
-  const apps = (data ?? []) as (Application & { boats: Pick<Boat, "name" | "sail_number"> })[];
+  const { data, error } = await supabase.rpc("my_applications");
+  const apps = (data ?? []) as OwnApplication[];
 
   return (
     <>
       <Notice ok={sp.ok} error={sp.error} />
       <h1>My applications</h1>
       <p><Link className="button" href="/apply">Start a new application</Link></p>
-      {apps.length === 0 ? (
+      {error ? (
+        <p className="notice error">Could not load your applications: {error.message}</p>
+      ) : apps.length === 0 ? (
         <p className="muted">You have no applications yet.</p>
       ) : (
         <div className="table-wrap">
@@ -33,7 +32,7 @@ export default async function MyApplications({ searchParams }: { searchParams: P
               {apps.map((a) => (
                 <tr key={a.id}>
                   <td><Link href={`/my/${a.id}`}>{a.number}</Link></td>
-                  <td>{boatTitle(a.boats)}</td>
+                  <td>{boatTitle({ name: a.boat_name, sail_number: a.sail_number })}</td>
                   <td>{TYPE_LABEL[a.type]}</td>
                   <td>{formatDate(a.received_at)}</td>
                   <td><StatusBadge status={a.status} /></td>
@@ -53,10 +52,4 @@ export default async function MyApplications({ searchParams }: { searchParams: P
       <p className="small muted">Signed in as {profile.email}.</p>
     </>
   );
-}
-
-async function ownerIds(supabase: Awaited<ReturnType<typeof requireRole>>["supabase"], profileId: string) {
-  const { data } = await supabase.from("owners").select("id").eq("profile_id", profileId);
-  const ids = (data ?? []).map((o: { id: string }) => o.id);
-  return ids.length ? ids.join(",") : "00000000-0000-0000-0000-000000000000";
 }

@@ -31,6 +31,28 @@ export interface Boat {
   notes: string | null;
 }
 
+/** A boat as its owner sees it: without the committee's notes. */
+export type OwnBoat = Omit<Boat, "notes">;
+
+/** An application as its owner sees it (my_applications in the database). */
+export interface OwnApplication {
+  id: string;
+  number: string;
+  type: AppType;
+  status: AppStatus;
+  received_at: string;
+  review_deadline: string | null;
+  final_rating: number | null;
+  decided_at: string | null;
+  decision_notes: string | null;
+  details: Record<string, unknown>;
+  owner_notes: string | null;
+  boat_name: string | null;
+  sail_number: string | null;
+  provisional: boolean | null;
+  expires_on: string | null;
+}
+
 export interface Owner {
   id: string;
   profile_id: string | null;

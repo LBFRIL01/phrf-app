@@ -113,7 +113,7 @@ export default async function MeetingPage({ params, searchParams }: {
               <label style={{ flex: "0 1 110px" }}>Rating<input name="proposed_rating" inputMode="numeric" pattern="-?\d{1,3}" defaultValue={it.proposed_rating ?? ""} /></label>
               <label className="checkbox"><input type="checkbox" name="proposed_provisional" defaultChecked={it.proposed_provisional} /> P</label>
               <label className="checkbox"><input type="checkbox" name="consent" defaultChecked={it.consent} /> Consent agenda</label>
-              <label style={{ flex: "1 1 100%" }}>Reason if a final rating moves more than 6 <span className="hint">optional</span><input name="change_reason" defaultValue={it.change_reason ?? ""} /></label>
+              <label style={{ flex: "1 1 100%" }}>Reason if a final rating moves more than 6 <span className="hint">optional; the owner sees it</span><input name="change_reason" defaultValue={it.change_reason ?? ""} /></label>
               <SubmitButton className="button secondary">Save</SubmitButton>
             </form>
             <div className="row" style={{ marginTop: 8 }}>
